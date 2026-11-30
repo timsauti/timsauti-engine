@@ -262,6 +262,16 @@ const audit = (o) => fs.appendFileSync(path.join(ROOT, 'data', PAGE, 'audit.json
         const f = 'g' + got.length + (/\.png/i.test(u) ? '.png' : /\.webp/i.test(u) ? '.webp' : '.jpg'); fs.writeFileSync(path.join(dir, f), b); got.push({ f, u: u.slice(0, 200), size: b.length }); } catch (e) {}
     }
     fs.writeFileSync(path.join(dir, 'index.json'), JSON.stringify({ at: new Date().toISOString(), from: TARGET, got }, null, 1)); console.log('saved ' + got.length);
+  } else if (ACTION === 'linkmeta') {
+    // TARGET = a shared link (Facebook share links too): saves its title, text and lead photo to data/grab/ so an owner's story can be read
+    const dir = path.join(ROOT, 'data', 'grab'); fs.mkdirSync(dir, { recursive: true }); const out = { at: new Date().toISOString(), from: TARGET };
+    for (const ua of ['facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130.0 Safari/537.36']) {
+      try { const r = await fetch(TARGET, { headers: { 'user-agent': ua, accept: 'text/html' }, redirect: 'follow', signal: AbortSignal.timeout(30000) }); const h = await r.text(); out.final = r.url;
+        const m = (k) => { const x = h.match(new RegExp('<meta[^>]+(?:property|name)="' + k + '"[^>]+content="([^"]*)"', 'i')) || h.match(new RegExp('<meta[^>]+content="([^"]*)"[^>]+(?:property|name)="' + k + '"', 'i')); return x ? x[1].replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#039;|&#x27;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)) : ''; };
+        out.title = m('og:title'); out.text = m('og:description') || m('description'); out.image = m('og:image'); if (out.title || out.text) break; } catch (e) { out.error = e.message; }
+    }
+    if (out.image) { try { const b = Buffer.from(await (await fetch(out.image, { signal: AbortSignal.timeout(30000) })).arrayBuffer()); if (b.length > 5000) { fs.writeFileSync(path.join(dir, 'link.jpg'), b); out.saved = 'data/grab/link.jpg'; } } catch (e) {} }
+    fs.writeFileSync(path.join(dir, 'meta.json'), JSON.stringify(out, null, 1)); console.log('meta ' + (out.title || '').slice(0, 80));
   } else if (ACTION === 'grabsite') {
     // TARGET = a website: saves its logo and photos to data/<page>/site/ (used for a client's own posters)
     const UA = { 'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130.0 Safari/537.36' };
