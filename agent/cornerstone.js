@@ -180,7 +180,7 @@ async function daily({ tg, gemini, clean, token, mask, GV }) {
     fs.writeFileSync(img, card(d));
     post = Object.assign({ id, day, status: 'DRAFT', createdAt: new Date().toISOString(), image: path.relative(ROOT, img) }, d, { photo: path.relative(ROOT, d.photo), gallery: d.gallery ? d.gallery.map((g) => path.relative(ROOT, g)) : null });
     }
-    ps.push(post); save(ps); audit({ event: 'draft_written', id, kind, topic: d.topic });
+    ps.push(post); save(ps); audit({ event: 'draft_written', id, kind, topic: post.topic });
   }
   for (const p of ps.filter((x) => x.status === 'DRAFT' && !x.sentAt)) {
     const text = `CORNERSTONE ${NAME[p.kind] || 'post'}\n\n${p.caption}\n\n${p.hashtags}`;
