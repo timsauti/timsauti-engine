@@ -573,12 +573,18 @@ async function findNews(dir, state, gemini, clean, recentHeads) {
   const pool = uniq.slice(0, 90); state.sautiLastScan = { at: new Date().toISOString(), fetched: all.length, fresh: fresh.length, pool: pool.length }; if (!pool.length) return 0;
   let picks = [];
   try {
+    // (owner, 30 Nov: "we are getting traction with some news, keep releasing such") the last week's best and weakest posts, by real reach, guide the pick
+    let won = [], lost = []; try { const P = JSON.parse(fs.readFileSync(path.join(dir, 'posts.json'), 'utf8')); const L = (Array.isArray(P) ? P : P.posts || []).map((x) => ({ h: x.headline || x.topic || '', st: x.stats || x.insights || x.metrics || null, at: x.publishedAt }))
+      .filter((x) => x.h && x.st && x.st.reach > 0 && Date.now() - Date.parse(x.at) < 7 * 86400000 && Date.now() - Date.parse(x.at) > 6 * 3600000).sort((m, n) => n.st.score - m.st.score);
+      won = L.slice(0, 8).map((x) => `${x.h} (${x.st.reach} people)`); lost = L.slice(-6).map((x) => `${x.h} (${x.st.reach} people)`); } catch (e) {}
+    const learn = won.length >= 5 ? `\n- WHAT OUR READERS ARE RESPONDING TO (real reach this week). Best: ${won.join(' | ')}. Weakest: ${lost.join(' | ')}. Pick more stories of the kind that did best (the same sort of people, places and drama) and fewer of the kind that did worst.` : '';
     const ask = () => gemini({ system: SYSTEM_S, user: `You are the news editor of Sauti Media, a Kenyan news Page based in Machakos. From these fresh headlines choose up to 10 to publish now (more is better when there is real news; the owner wants as many real news updates as possible, and wants Sauti Media to be on top of the news):
 - First, every story marked TRENDING: several outlets are carrying it right now, so it is what Kenyans are talking about. Pick it unless a rule below forbids it.
 - (owner, 24 Nov: people do not like many official posts; they like easy content that brings laughter, excitement, joy and shock) Then the stories most likely to be shared widely: funny, shocking, surprising, dramatic or heartwarming things that happened to ordinary Kenyans (for example a baby born on a commuter bus), anything touching daily life for millions (fares, fuel, food prices, power, water, exams, jobs, new rules and deadlines), rescues, records and firsts.
 - Important news from anywhere in Kenya that ordinary Kenyans want to know: national decisions, prices, exams, health services, security, weather, disasters, courts, sports, jobs and opportunities, big politics news, county news.
 - Pick every [UKAMBANI] story that is real news: stories from Machakos, Kitui and Makueni drew about three times the views of other stories last week.
 - Pick at most two plain official statements (a ministry, county or agency announcing something) per list, and only when they change daily life (prices, exams, deadlines, services). Light, happy celebrity and entertainment moments (weddings, babies, achievements, viral fun) are welcome.
+${learn}
 - Skip rumours and gossip about private lives, opinion columns, sponsored content, minor foreign news, and political insults or quarrels.
 - Skip any story that rests on unconfirmed accusations against a named person, business or institution (for example claims that a named hospital or company did wrong) unless an official body such as police, a court, a regulator or the government has confirmed or acted on it.
 - Skip anything that repeats these recent Sauti Media posts: ${recentHeads.slice(0, 15).join(' | ')}
