@@ -270,7 +270,7 @@ const audit = (o) => fs.appendFileSync(path.join(ROOT, 'data', PAGE, 'audit.json
         const m = (k) => { const x = h.match(new RegExp('<meta[^>]+(?:property|name)="' + k + '"[^>]+content="([^"]*)"', 'i')) || h.match(new RegExp('<meta[^>]+content="([^"]*)"[^>]+(?:property|name)="' + k + '"', 'i')); return x ? x[1].replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#039;|&#x27;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)) : ''; };
         out.title = m('og:title'); out.text = m('og:description') || m('description'); out.image = m('og:image'); if (out.title || out.text) break; } catch (e) { out.error = e.message; }
     }
-    if (out.image) { try { const b = Buffer.from(await (await fetch(out.image, { signal: AbortSignal.timeout(30000) })).arrayBuffer()); if (b.length > 5000) { fs.writeFileSync(path.join(dir, 'link.jpg'), b); out.saved = 'data/grab/link.jpg'; } } catch (e) {} }
+    if (out.image) { try { const r2 = await fetch(out.image, { headers: { 'user-agent': 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)' }, signal: AbortSignal.timeout(30000) }); out.imageStatus = r2.status + ' ' + r2.headers.get('content-type'); const b = Buffer.from(await r2.arrayBuffer()); if (b.length > 5000) { fs.writeFileSync(path.join(dir, 'link.jpg'), b); out.saved = 'data/grab/link.jpg'; } } catch (e) {} }
     fs.writeFileSync(path.join(dir, 'meta.json'), JSON.stringify(out, null, 1)); console.log('meta ' + (out.title || '').slice(0, 80));
   } else if (ACTION === 'grabsite') {
     // TARGET = a website: saves its logo and photos to data/<page>/site/ (used for a client's own posters)
