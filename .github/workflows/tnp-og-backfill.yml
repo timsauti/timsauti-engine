@@ -1,0 +1,68 @@
+name: TECH na PESA preview image copies
+# WhatsApp drops link preview images over about 300 KB and shows the site icon instead. New uploads get a small
+# "-og.jpg" copy in the browser; this job makes the copies for older photos (and any upload where that step failed).
+# It only adds files next to the originals and never changes or deletes a member's photo.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 1 * * *'   # daily, 04:17 Nairobi
+env:
+  PROJECT_REF: kbaetbnzurntvhcqzihc
+jobs:
+  copies:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - run: pip install --quiet pillow
+      - name: Make small preview copies
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import io, json, os, urllib.request, urllib.error
+          from PIL import Image, ImageOps
+          REF = os.environ['PROJECT_REF']; URL = f'https://{REF}.supabase.co'
+          mgmt = {'Authorization': 'Bearer ' + os.environ['SUPABASE_ACCESS_TOKEN'], 'Content-Type': 'application/json'}
+          def call(method, url, body=None, headers=None, raw=False):
+              req = urllib.request.Request(url, data=body, headers=headers or {}, method=method)
+              try:
+                  r = urllib.request.urlopen(req, timeout=60); d = r.read(); return r.status, (d if raw else (json.loads(d) if d else None)), dict(r.headers)
+              except urllib.error.HTTPError as e: return e.code, e.read(), dict(e.headers)
+          _, keys, _ = call('GET', f'https://api.supabase.com/v1/projects/{REF}/api-keys?reveal=true', headers=mgmt)
+          svc = next(k['api_key'] for k in keys if k['name'] == 'service_role'); print(f'::add-mask::{svc}')
+          def sql(q):
+              s, r, _ = call('POST', f'https://api.supabase.com/v1/projects/{REF}/database/query', json.dumps({'query': q}).encode(), mgmt)
+              if s >= 300: raise SystemExit(f'query failed: {r}')
+              return r
+          rows = sql("""
+            select 'vibe-media' b, m p from public.vibe_posts, unnest(media) m where removed_at is null
+            union select 'vibe-media', cover_path from public.vibe_profiles where cover_path is not null
+            union select 'vibe-media', avatar_path from public.vibe_profiles where avatar_path is not null
+            union select 'vibe-media', cover_path from public.vibe_communities where cover_path is not null
+            union select 'community-media', cover_path from public.community_feed where cover_path is not null
+            union select 'community-media', author_avatar from public.community_feed where author_avatar is not null""")
+          made = small = have = failed = 0
+          for r in rows:
+              b, p = r['b'], r['p']
+              if not p or not p.lower().endswith(('.jpg', '.jpeg')) or p.endswith('-og.jpg'): continue
+              og = p.rsplit('.', 1)[0] + '-og.jpg'
+              pub = f'{URL}/storage/v1/object/public/{b}/'
+              s, _, h = call('HEAD', pub + og)
+              if s == 200: have += 1; continue
+              s, _, h = call('HEAD', pub + p)
+              if s != 200: failed += 1; continue
+              if int(h.get('Content-Length') or h.get('content-length') or 0) < 250000: small += 1; continue
+              s, data, _ = call('GET', pub + p, raw=True)
+              if s != 200: failed += 1; continue
+              try:
+                  im = ImageOps.exif_transpose(Image.open(io.BytesIO(data))).convert('RGB'); im.thumbnail((800, 800))
+                  for q in (72, 62, 52):
+                      out = io.BytesIO(); im.save(out, 'JPEG', quality=q, optimize=True, progressive=True)
+                      if out.tell() < 200000: break
+              except Exception: failed += 1; continue
+              s, resp, _ = call('POST', f'{URL}/storage/v1/object/{b}/{og}', out.getvalue(),
+                                {'apikey': svc, 'Authorization': 'Bearer ' + svc, 'Content-Type': 'image/jpeg', 'x-upsert': 'false', 'cache-control': 'max-age=31536000'})
+              if s in (200, 201): made += 1
+              else: failed += 1; print('upload failed', s, str(resp)[:120])
+          print(f'photos checked {len(rows)} | copies made {made} | already had a copy {have} | small enough already {small} | failed {failed}')
+          PY
