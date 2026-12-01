@@ -271,6 +271,19 @@ const audit = (o) => fs.appendFileSync(path.join(ROOT, 'data', PAGE, 'audit.json
         const f = 'g' + got.length + (/\.png/i.test(u) ? '.png' : /\.webp/i.test(u) ? '.webp' : '.jpg'); fs.writeFileSync(path.join(dir, f), b); got.push({ f, u: u.slice(0, 200), size: b.length }); } catch (e) {}
     }
     fs.writeFileSync(path.join(dir, 'index.json'), JSON.stringify({ at: new Date().toISOString(), from: TARGET, got }, null, 1)); console.log('saved ' + got.length);
+  } else if (ACTION === 'pagetext') {
+    // TARGET = one or more page links separated by spaces: saves each page's readable text, links and script/asset list to data/grab/page_N.txt for review
+    const dir = path.join(ROOT, 'data', 'grab'); fs.mkdirSync(dir, { recursive: true }); let n = 0;
+    for (const u of String(TARGET).split(/\s+/).filter(Boolean).slice(0, 8)) {
+      let t = ''; try { const r = await fetch(u, { headers: { 'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130.0 Safari/537.36' }, redirect: 'follow', signal: AbortSignal.timeout(30000) }); const h = await r.text();
+        const links = [...h.matchAll(/href="([^"#]+)"/g)].map((m) => m[1]).filter((x, i, a) => a.indexOf(x) === i).slice(0, 80);
+        const title = (h.match(/<title>([^<]*)/i) || [])[1] || ''; const desc = (h.match(/name="description"[^>]+content="([^"]*)"/i) || [])[1] || '';
+        const body = h.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<(br|\/p|\/div|\/h\d|\/li|\/section|\/button|\/a)[^>]*>/gi, '\n').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim();
+        t = `URL ${u}\nFINAL ${r.url}\nSTATUS ${r.status}\nTITLE ${title}\nDESC ${desc}\nBYTES ${h.length}\n\nTEXT\n${body.slice(0, 20000)}\n\nLINKS\n${links.join('\n')}\n`;
+      } catch (e) { t = `URL ${u}\nERROR ${e.message}`; }
+      fs.writeFileSync(path.join(dir, `page_${n++}.txt`), t);
+    }
+    console.log('pagetext ' + n);
   } else if (ACTION === 'linkmeta') {
     // TARGET = a shared link (Facebook share links too): saves its title, text and lead photo to data/grab/ so an owner's story can be read
     const dir = path.join(ROOT, 'data', 'grab'); fs.mkdirSync(dir, { recursive: true }); const out = { at: new Date().toISOString(), from: TARGET };
