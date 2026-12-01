@@ -222,6 +222,15 @@ const audit = (o) => fs.appendFileSync(path.join(ROOT, 'data', PAGE, 'audit.json
     const out = [];
     for (const k of String(TARGET).split(',')) { const d = await CS.write(k.trim(), out.map((o) => ({ topic: o.topic })), R.gemini, clean); const f = path.join(ROOT, 'data', 'cornerstone', 'test_' + k.trim() + '.png'); fs.writeFileSync(f, CS.card(d)); out.push(Object.assign({}, d, { image: path.relative(ROOT, f) })); }
     fs.writeFileSync(path.join(ROOT, 'data', 'cornerstone', 'test.json'), JSON.stringify(out, null, 1)); console.log('ok');
+  } else if (ACTION === 'commons') {
+    // TARGET = a search phrase: saves up to 8 freely licensed Wikimedia Commons photos to data/grab/c0..c7.jpg with credits in commons.json, for the owner's posters
+    const dir = path.join(ROOT, 'data', 'grab'); fs.mkdirSync(dir, { recursive: true }); for (const f of fs.readdirSync(dir)) if (/^c\d\.jpg$/.test(f)) fs.unlinkSync(path.join(dir, f));
+    const UA = { 'user-agent': 'TimsautiAgent/1.0 (contact via Facebook Page)' }; const strip = (x) => String(x || '').replace(/<[^>]+>/g, '').trim();
+    const j = await (await fetch('https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=25&prop=imageinfo&iiprop=url|extmetadata|mime&iiurlwidth=1600&gsrsearch=' + encodeURIComponent(TARGET), { headers: UA })).json();
+    const out = []; for (const pg of Object.values((j.query || {}).pages || {})) { const ii = (pg.imageinfo || [])[0]; if (!ii || !/jpeg/.test(ii.mime) || out.length >= 8) continue; const m = ii.extmetadata || {};
+      try { const b = Buffer.from(await (await fetch(ii.thumburl || ii.url, { headers: UA })).arrayBuffer()); if (b.length < 20000) continue; const f = 'c' + out.length + '.jpg'; fs.writeFileSync(path.join(dir, f), b);
+        out.push({ file: f, title: pg.title, credit: strip((m.Artist || {}).value).slice(0, 60) + ', ' + strip((m.LicenseShortName || {}).value), desc: strip((m.ImageDescription || {}).value).slice(0, 200) }); } catch (e) {} }
+    fs.writeFileSync(path.join(dir, 'commons.json'), JSON.stringify(out, null, 1)); console.log('commons ' + out.length);
   } else if (ACTION === 'csphotos') {
     // calm, hopeful landscape photos (free licences, Wikimedia Commons) for the Cornerstone Friday posters: no faces, no text
     process.env.SELFTEST = '1'; const gem = require('./run').gemini; const crypto = require('crypto');
