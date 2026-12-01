@@ -305,7 +305,9 @@ const audit = (o) => fs.appendFileSync(path.join(ROOT, 'data', PAGE, 'audit.json
     fs.writeFileSync(path.join(dir, 'index.json'), JSON.stringify(got, null, 1)); console.log(got.length + ' photos');
   } else if (ACTION === 'grabphoto') {
     // TARGET = article link: saves the article's lead photo (og:image) to data/<page>/photos/grab.jpg for an owner poster
-    const h = await (await fetch(TARGET, { headers: { 'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130.0 Safari/537.36' } })).text();
+    const r0 = await fetch(TARGET, { headers: { 'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130.0 Safari/537.36' }, redirect: 'follow' });
+    if (/^image\//.test(r0.headers.get('content-type') || '')) { fs.mkdirSync(path.join(ROOT, 'data', PAGE, 'photos'), { recursive: true }); fs.writeFileSync(path.join(ROOT, 'data', PAGE, 'photos', 'grab.jpg'), Buffer.from(await r0.arrayBuffer())); console.log('saved direct image'); return; }   // a direct photo link
+    const h = await r0.text();
     const u = (h.match(/<meta[^>]+property="og:image"[^>]+content="([^"]+)"/i) || h.match(/<meta[^>]+content="([^"]+)"[^>]+property="og:image"/i) || [])[1];
     if (u) { const b = Buffer.from(await (await fetch(u.replace(/&amp;/g, '&'))).arrayBuffer()); fs.mkdirSync(path.join(ROOT, 'data', PAGE, 'photos'), { recursive: true }); fs.writeFileSync(path.join(ROOT, 'data', PAGE, 'photos', 'grab.jpg'), b); console.log('saved ' + b.length + ' from ' + u); }
     else console.log('no photo found');
