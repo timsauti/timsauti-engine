@@ -9,6 +9,11 @@ jobs:
       - uses: actions/checkout@v4
       - run: mkdir -p shots && npm i --no-save playwright@1.49.1 && npx playwright install --with-deps chromium
       - run: node tools/elimu-check.js
-      - uses: actions/upload-artifact@v4
+      - name: Save screenshots to the private store
         if: always()
-        with: { name: shots, path: shots }
+        env: { VAULT_TOKEN: '${{ secrets.VAULT_TOKEN }}' }
+        run: |
+          git clone -q --depth 1 "https://x-access-token:${VAULT_TOKEN}@github.com/timsauti/timsauti-agent.git" vault
+          mkdir -p vault/data/elimu/check && rm -f vault/data/elimu/check/*.png && cp shots/*.png vault/data/elimu/check/ 2>/dev/null || true
+          cd vault && git config user.name agent && git config user.email agent@users.noreply.github.com
+          git add -A data/elimu && (git diff --cached --quiet || git commit -q -m "Sauti ya Elimu live check screenshots") && git push -q || true

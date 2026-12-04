@@ -7,7 +7,7 @@ const { chromium } = require('playwright');
   const shot = async (n) => { await p.waitForTimeout(1500); await p.screenshot({ path: `shots/${n}.png`, fullPage: true }); console.log('shot ' + n); };
   await p.goto(B); await p.waitForSelector('text=Choose your level'); await p.waitForSelector('text=Junior School', { timeout: 20000 }); await shot('1-home');
   await p.goto(B + '?v=learn'); await p.waitForSelector('text=Mathematics'); await shot('2-subjects');
-  await p.click('button:has-text("Mathematics")'); await p.waitForSelector('text=Changing fractions'); await shot('3-subject');
+  await p.locator('button', { hasText: 'Grade 7 · ' }).filter({ hasText: 'Mathematics' }).first().click(); await p.waitForSelector('text=Changing fractions'); await shot('3-subject');
   await p.click('button:has-text("Save for offline")'); await p.waitForSelector('text=Saved for offline', { timeout: 20000 });
   await p.click('button:has-text("Changing fractions")'); await p.waitForSelector('text=Take the quiz'); await shot('4-lesson');
   await p.click('button:has-text("Take the quiz")'); await p.waitForSelector('text=Question 1 of');
