@@ -30,6 +30,8 @@ const { chromium } = require('playwright');
   await p.locator('label', { hasText: '60,000,000' }).first().click();
   await p.click('button:has-text("Submit")'); await p.waitForSelector('text=Tap Submit again');
   await p.click('button:has-text("Submit")'); await p.waitForSelector('text=Section A: 1 out of 15', { timeout: 20000 }); await shot('14-exam-result');
+  for (const n of ['grade-7-english', 'grade-7-integrated-science']) { const r = await p.request.get(B + 'notes/' + n + '.pdf'); console.log('pdf ' + n + ' ' + r.status()); }
+  await p.goto(B + '?v=learn'); await p.locator('button', { hasText: 'Integrated Science' }).first().click(); await p.waitForSelector('text=Download the full'); await p.click('button:has-text("Laboratory hazards")'); await p.waitForSelector('text=WORKED EXAMPLE 1'); await shot('16-science-lesson');
   await p.goto(B + '?v=notes&id=1'); await p.waitForSelector('text=Revision notes'); await shot('15-notes');
   console.log(JSON.stringify({ offline_banner: off, lesson_opens_offline: lessonOffline, errors: errs.slice(0, 5) }));
   await b.close();
