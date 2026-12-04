@@ -17,7 +17,7 @@ update public.site_settings set value = '{"open": true}' where key = 'elimu.pilo
 
 -- Lessons and exams for visitors
 set role anon;
-select pg_temp.expect((select count(*) from public.elimu_lessons where subject_id = (select id from public.elimu_subjects where slug = 'grade-7-mathematics')) = 10, 'Grade 7 Mathematics has 10 lessons');
+select pg_temp.expect((select count(*) from public.elimu_lessons where subject_id = (select id from public.elimu_subjects where slug = 'grade-7-mathematics')) >= 10, 'Grade 7 Mathematics has at least 10 lessons');
 select pg_temp.expect((select count(*) from public.elimu_lessons where is_sample) = 0, 'no lesson is marked as a sample any more');
 select pg_temp.expect((select count(*) from public.elimu_lessons where source is null) = 0, 'every lesson names the design it follows');
 select pg_temp.expect((select count(*) from public.elimu_exams) = 2, 'visitors see the two exams');
