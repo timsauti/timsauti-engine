@@ -694,6 +694,12 @@ async function staffAlerts() {   // anything the site could not send straight aw
   } catch (e) { console.log('alerts: ' + mask(e.message)); }
 }
 
+// Sauti ya Elimu (owner, 4 Dec 2026): queue the Friday parent SMS; the database only acts on Fridays from 4pm and once the pilot is open.
+async function elimuWeekly() {
+  try { const n = await rest('rpc/elimu_weekly_sms', { method: 'POST', body: '{}' }); if (n) console.log(`elimu: ${n} Friday parent SMS queued`); }
+  catch (e) { console.log('elimu: ' + mask(e.message)); }
+}
+
 async function vibeHourly() {   // TnPVibe: event reminders a day ahead, clearing expired stories
   try { const r = await rest('rpc/vibe_hourly', { method: 'POST', body: '{}' }); if (r.reminded_events || r.stories_cleared) console.log(`vibe: ${r.reminded_events} event reminders, ${r.stories_cleared} old stories cleared`); }
   catch (e) { console.log('vibe: ' + mask(e.message)); }
@@ -761,6 +767,7 @@ if (require.main === module) (async () => {
     await staffAlerts();
     await billing();
     await vibeHourly();
+    await elimuWeekly();
     await vibeDesk();
     await whatsappSend();
     await smsSend();
