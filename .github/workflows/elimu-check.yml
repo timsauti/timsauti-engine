@@ -1,0 +1,14 @@
+name: Sauti ya Elimu live check
+on: { workflow_dispatch: {} }
+permissions: { contents: read }
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: mkdir -p shots && npm i --no-save playwright@1.49.1 && npx playwright install --with-deps chromium
+      - run: node tools/elimu-check.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: shots }
