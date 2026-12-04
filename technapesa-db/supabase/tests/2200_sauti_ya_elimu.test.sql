@@ -14,6 +14,9 @@ insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-0000000e1001', 'parent.one@test.local', '{"full_name":"Parent One","accepted_terms":true}'),
   ('00000000-0000-0000-0000-0000000e1002', 'parent.two@test.local', '{"full_name":"Parent Two","accepted_terms":true}');
 
+-- The test starts from a closed pilot, whatever the live setting is
+update public.site_settings set value = '{"open": false}' where key = 'elimu.pilot';
+
 -- Anyone can read published lessons and their questions
 set role anon;
 select pg_temp.expect((select count(*) from public.elimu_lessons) >= 4, 'visitors see the published sample lessons');
