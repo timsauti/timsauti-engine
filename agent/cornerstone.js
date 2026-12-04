@@ -98,7 +98,8 @@ function card(o) {   // owner, 13 Nov: every Cornerstone poster keeps the house 
 // Friday (owner, 13 Nov): NOT marketing. A poster of hope for a person in recovery, one who has recovered, or one close to
 // giving up, beautiful enough to be shared anywhere: a calm landscape, the message large, the verse, and only a small
 // Cornerstone signature (no branches, no phone bar).
-const HOPE = () => { const d = path.join(ROOT, 'data', 'cornerstone', 'hope'); let l = []; try { l = fs.readdirSync(d).filter((f) => /\.jpe?g$/i.test(f)).map((f) => path.join(d, f)); } catch (e) {} return l.concat(['f_kyumbi_garden.jpg', 'f_kyumbi_garden2.jpg'].map((f) => path.join(A, f))); };
+// (owner, 4 Dec) Friday photos carry no source credit, so only Cornerstone's own photos are used (the free licence photos in data/cornerstone/hope need a credit)
+const HOPE = () => ['f_kyumbi_garden.jpg', 'f_kyumbi_garden2.jpg', 'p_man_hope.jpg', 'p_family.jpg', 'f_kyumbi_annex.jpg', 'f_kithini_building.jpg'].map((f) => path.join(A, f)).filter((f) => fs.existsSync(f));
 function cardFri(o) {
   const W = 1080, H = 1350; const parts = []; const photo = o.photo;
   parts.push(`<defs><linearGradient id="sh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#062b2c" stop-opacity="0.3"/><stop offset="0.2" stop-color="#062b2c" stop-opacity="0"/><stop offset="0.62" stop-color="#062b2c" stop-opacity="0.35"/><stop offset="1" stop-color="#062b2c" stop-opacity="1"/></linearGradient></defs>`);
