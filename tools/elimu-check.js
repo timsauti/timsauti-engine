@@ -38,6 +38,7 @@ const { chromium } = require('playwright');
   for (const n of ['grade-7-english', 'grade-7-integrated-science', 'grade-7-social-studies', 'grade-7-agriculture', 'grade-7-pre-technical', 'grade-7-cre', 'grade-7-kiswahili', 'grade-7-creative-arts']) { const r = await p.request.get(B + 'notes/' + n + '.pdf'); console.log('pdf ' + n + ' ' + r.status()); }
   await p.goto(B + '?v=learn'); await p.locator('button', { hasText: 'Integrated Science' }).first().click(); await p.waitForSelector('text=Download the full'); await p.click('button:has-text("Laboratory hazards")'); await p.waitForSelector('text=WORKED EXAMPLE 1'); await shot('16-science-lesson');
   await p.goto(B + '?v=notes&id=1'); await p.waitForSelector('text=Revision notes'); await shot('15-notes');
+  await p.goto(B + '?v=ask'); await p.waitForSelector('text=to ask a teacher'); await p.goto(B + '?v=progress'); await p.waitForSelector('text=to see your progress'); console.log('phase4 pages ok');
   const links = {};
   await p.goto(B); await p.waitForSelector('text=Choose your learning level');
   for (const h of await p.$$eval('header a, footer a', (as) => [...new Set(as.map((a) => a.href))])) { const r = await p.request.get(h); links[h.replace('https://technapesa.co.ke', '')] = r.status(); }
