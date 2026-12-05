@@ -1,4 +1,5 @@
-// Opens the live Sauti ya Elimu pages in a real phone sized browser and saves screenshots (checks only, changes nothing).
+// Opens the live Sauti ya Elimu pages in a real phone sized browser and saves screenshots.
+// It changes nothing except sending one partnership enquiry clearly named as a test, to prove the form works.
 const { chromium } = require('playwright');
 (async () => {
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
@@ -37,6 +38,21 @@ const { chromium } = require('playwright');
   for (const n of ['grade-7-english', 'grade-7-integrated-science', 'grade-7-social-studies', 'grade-7-agriculture', 'grade-7-pre-technical', 'grade-7-cre', 'grade-7-kiswahili', 'grade-7-creative-arts']) { const r = await p.request.get(B + 'notes/' + n + '.pdf'); console.log('pdf ' + n + ' ' + r.status()); }
   await p.goto(B + '?v=learn'); await p.locator('button', { hasText: 'Integrated Science' }).first().click(); await p.waitForSelector('text=Download the full'); await p.click('button:has-text("Laboratory hazards")'); await p.waitForSelector('text=WORKED EXAMPLE 1'); await shot('16-science-lesson');
   await p.goto(B + '?v=notes&id=1'); await p.waitForSelector('text=Revision notes'); await shot('15-notes');
+  const links = {};
+  await p.goto(B); await p.waitForSelector('text=Choose your learning level');
+  for (const h of await p.$$eval('header a, footer a', (as) => [...new Set(as.map((a) => a.href))])) { const r = await p.request.get(h); links[h.replace('https://technapesa.co.ke', '')] = r.status(); }
+  const pdf9 = {};
+  for (const n of ['mathematics', 'english', 'integrated-science', 'social-studies', 'agriculture', 'pre-technical', 'cre', 'kiswahili', 'creative-arts']) { const r = await p.request.head('https://technapesa.co.ke/elimu/notes/grade-9-' + n + '.pdf'); pdf9[n] = r.status(); }
+  await p.goto(B + '?v=learn&g=Grade%209'); await p.waitForSelector('text=Grade 9 subjects'); const g9 = await p.locator('button.el-card').count();
+  await p.goto(B + '?v=sponsor'); await p.waitForSelector('text=DEMONSTRATION PROFILE'); await p.locator('a', { hasText: 'Sponsor this learner' }).first().click();
+  await p.waitForSelector('text=demonstration profile, so it cannot be sponsored'); const demoBlocked = true;
+  await p.goto(B + '?v=partner'); await p.waitForSelector('text=Send a partnership enquiry');
+  await p.fill('form input >> nth=0', 'TEST by the Sauti ya Elimu check (please close)'); await p.click('button:has-text("Send partnership enquiry")');
+  await p.waitForSelector('text=Please give an email address or phone number', { timeout: 15000 }); const validation = true; await shot('17-form-validation');
+  await p.fill('input[type=email]', 'test@example.com'); await p.fill('textarea', 'Automated test of the partnership form. Please mark as closed.');
+  await p.click('button:has-text("Send partnership enquiry")'); await p.waitForSelector('text=Thank you.', { timeout: 15000 }); await shot('18-form-sent');
+  const d = await b.newPage({ viewport: { width: 1280, height: 900 } }); await d.goto(B); await d.waitForSelector('text=Sponsor a learner. Change a future.', { timeout: 20000 }); await d.waitForTimeout(1500); await d.screenshot({ path: 'shots/19-home-desktop.png', fullPage: true }); console.log('shot 19-home-desktop');
+  console.log(JSON.stringify({ links, pdf9, grade9_subjects: g9, demo_blocked: demoBlocked, form_validation: validation, form_sent: true }));
   console.log(JSON.stringify({ offline_banner: off, lesson_opens_offline: lessonOffline, errors: errs.slice(0, 5) }));
   await b.close();
 })().catch((e) => { console.log('CHECK FAILED: ' + e.message); process.exit(1); });
