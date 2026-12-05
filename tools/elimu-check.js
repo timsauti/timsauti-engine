@@ -1,5 +1,5 @@
 // Opens the live Sauti ya Elimu pages in a real phone sized browser and saves screenshots.
-// It changes nothing except sending one partnership enquiry clearly named as a test, to prove the form works.
+// It changes nothing, unless SEND_TEST_ENQUIRY=1, when it sends one partnership enquiry clearly named as a test.
 const { chromium } = require('playwright');
 (async () => {
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
@@ -50,10 +50,11 @@ const { chromium } = require('playwright');
   await p.goto(B + '?v=partner'); await p.waitForSelector('text=Send a partnership enquiry');
   await p.fill('form input >> nth=0', 'TEST by the Sauti ya Elimu check (please close)'); await p.click('button:has-text("Send partnership enquiry")');
   await p.waitForSelector('text=Please give an email address or phone number', { timeout: 15000 }); const validation = true; await shot('17-form-validation');
+  if (process.env.SEND_TEST_ENQUIRY === '1') {
   await p.fill('input[type=email]', 'test@example.com'); await p.fill('textarea', 'Automated test of the partnership form. Please mark as closed.');
-  await p.click('button:has-text("Send partnership enquiry")'); await p.waitForSelector('text=Thank you.', { timeout: 15000 }); await shot('18-form-sent');
+  await p.click('button:has-text("Send partnership enquiry")'); await p.waitForSelector('text=Thank you.', { timeout: 15000 }); await shot('18-form-sent'); }
   const d = await b.newPage({ viewport: { width: 1280, height: 900 } }); await d.goto(B); await d.waitForSelector('text=Sponsor a learner. Change a future.', { timeout: 20000 }); await d.waitForTimeout(1500); await d.screenshot({ path: 'shots/19-home-desktop.png', fullPage: true }); console.log('shot 19-home-desktop');
-  console.log(JSON.stringify({ links, pdf9, grade9_subjects: g9, demo_blocked: demoBlocked, form_validation: validation, form_sent: true }));
+  console.log(JSON.stringify({ links, pdf9, grade9_subjects: g9, demo_blocked: demoBlocked, form_validation: validation, form_sent: process.env.SEND_TEST_ENQUIRY === '1' }));
   console.log(JSON.stringify({ offline_banner: off, lesson_opens_offline: lessonOffline, errors: errs.slice(0, 5) }));
   await b.close();
 })().catch((e) => { console.log('CHECK FAILED: ' + e.message); process.exit(1); });
