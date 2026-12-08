@@ -23,3 +23,11 @@ select pg_temp.expect(public.training_certificate('NOPE-NOPE') is null, 'unknown
 delete from public.training_certificates where participant_id in (select id from public.training_participants where phone = '254700000001');
 delete from public.training_evaluations where participant_id in (select id from public.training_participants where phone = '254700000001');
 delete from public.training_participants where phone = '254700000001';
+set role anon;
+select pg_temp.expect(json_array_length(public.training_event_public('kebirigo') -> 'sessions') = 2, 'short link lists both sessions');
+do $$ begin perform public.training_notes_for('kebirigo-mental-health', '0711111111'); raise exception 'FAILED: notes without registration'; exception when raise_exception then if sqlerrm like 'FAILED%' then raise; end if; raise notice 'ok: notes need registration'; end $$;
+do $$ begin perform 1 from public.training_notes; raise exception 'FAILED: anon notes read'; exception when insufficient_privilege then raise notice 'ok: anon cannot read notes table'; end $$;
+reset role;
+select public.training_register('kebirigo-customer-care', 'Notes Reader', '0700000002');
+select pg_temp.expect((public.training_notes_for('kebirigo-customer-care', '0700000002') ->> 'full') like '%LEARN%', 'registered participant reads notes');
+select pg_temp.expect((public.training_notes_for('kebirigo-customer-care', '0700000002') ->> 'tag') = '0002', 'watermark tag is last four digits');
