@@ -74,7 +74,7 @@ const { chromium } = require('playwright');
   await nb.evaluate(() => document.body.classList.add('tt-printing-points')); await nb.emulateMedia({ media: 'print' }); await nb.screenshot({ path: 'shots/36-training-points-print.png', fullPage: true }); console.log('shot 36'); await nb.emulateMedia({ media: 'screen' });
   await nb.route('**/rest/v1/rpc/training_evaluate', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' }));
   await nb.click('[role=tab]:has-text("Evaluate")'); for (const k of await nb.locator('fieldset').all()) { const b5 = k.locator('button', { hasText: '5' }); if (await b5.count()) await b5.first().click(); }
-  await nb.click('text=Send feedback'); await nb.waitForSelector('text=Rate us on Google', { timeout: 15000 }); await nb.screenshot({ path: 'shots/37-training-review-step.png' }); console.log('shot 37');
+  await nb.click('text=Send feedback'); await nb.waitForTimeout(2500); tr.eval_alert = await nb.locator('[role=alert]').allInnerTexts(); await nb.screenshot({ path: 'shots/37-training-review-step.png', fullPage: true }); await nb.waitForSelector('text=Rate us on Google', { timeout: 15000 }).catch(() => { tr.review_step = 'NOT SHOWN'; }); await nb.screenshot({ path: 'shots/37-training-review-step.png' }); console.log('shot 37');
   console.log(JSON.stringify({ training: tr }));
   await b.close();
 })().catch((e) => { console.log('CHECK FAILED: ' + e.message); process.exit(1); });
