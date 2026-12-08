@@ -43,7 +43,7 @@ const { chromium } = require('playwright');
   await p.goto(B); await p.waitForSelector('text=Choose your learning level');
   for (const h of await p.$$eval('header a, footer a', (as) => [...new Set(as.map((a) => a.href))])) { const r = await p.request.get(h); links[h.replace('https://technapesa.co.ke', '')] = r.status(); }
   const pdf9 = {};
-  for (const n of ['mathematics', 'english', 'integrated-science', 'social-studies', 'agriculture', 'pre-technical', 'cre', 'kiswahili', 'creative-arts']) { const r = await p.request.head('https://technapesa.co.ke/elimu/notes/grade-9-' + n + '.pdf'); pdf9[n] = r.status(); }
+  for (const g of ['8', '9']) for (const n of ['mathematics', 'english', 'integrated-science', 'social-studies', 'agriculture', 'pre-technical', 'cre', 'kiswahili', 'creative-arts']) { const r = await p.request.head('https://technapesa.co.ke/elimu/notes/grade-' + g + '-' + n + '.pdf'); pdf9[g + ':' + n] = r.status(); }
   await p.goto(B + '?v=learn&g=Grade%209'); await p.waitForSelector('text=Grade 9 subjects'); const g9 = await p.locator('button.el-card').count();
   await p.goto(B + '?v=sponsor'); await p.waitForSelector('text=DEMONSTRATION PROFILE'); await p.locator('a', { hasText: 'Sponsor this learner' }).first().click();
   await p.waitForSelector('text=demonstration profile, so it cannot be sponsored'); const demoBlocked = true;
