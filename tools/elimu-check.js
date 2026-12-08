@@ -56,5 +56,17 @@ const { chromium } = require('playwright');
   const d = await b.newPage({ viewport: { width: 1280, height: 900 } }); await d.goto(B); await d.waitForSelector('text=Sponsor a learner. Change a future.', { timeout: 20000 }); await d.waitForTimeout(1500); await d.screenshot({ path: 'shots/19-home-desktop.png', fullPage: true }); console.log('shot 19-home-desktop');
   console.log(JSON.stringify({ links, pdf9, grade9_subjects: g9, demo_blocked: demoBlocked, form_validation: validation, form_sent: process.env.SEND_TEST_ENQUIRY === '1' }));
   console.log(JSON.stringify({ offline_banner: off, lesson_opens_offline: lessonOffline, errors: errs.slice(0, 5) }));
+  // Timsauti Training: read only, except the bad phone attempt, which the database rejects before saving anything.
+  const T = 'https://technapesa.co.ke/training/'; const tr = {};
+  await p.goto(T); await p.waitForSelector('text=Practical staff training', { timeout: 20000 }); await shot('30-training-home');
+  await p.goto(T + 'session/?s=kebirigo-mental-health'); await p.waitForSelector('text=Mental Health and Wellbeing at Work', { timeout: 20000 }); tr.session = 'ok'; await shot('31-training-register');
+  await p.fill('#n', 'Check Only'); await p.fill('#p', '123'); await p.click('button[type=submit]'); tr.bad_phone = await p.locator('[role=alert]').innerText({ timeout: 15000 }).catch(() => 'NO ERROR SHOWN');
+  await p.click('text=2. Evaluate'); await shot('32-training-evaluate');
+  await p.goto(T + 'session/?s=kebirigo-customer-care'); await p.waitForSelector('text=Customer Care and Service Excellence', { timeout: 20000 }); tr.session2 = 'ok';
+  await p.goto(T + 'certificate/?c=NOPE-NOPE'); tr.bad_code = await p.locator('h1').innerText({ timeout: 15000 });
+  await p.route('**/rest/v1/rpc/training_certificate', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ code: 'AB12-CD34', name: 'Sample Participant Name', title: 'Mental Health and Wellbeing at Work', client: 'Kebirigo Tea Factory', venue: 'Kebirigo Tea Factory', starts_on: '2026-12-10', ends_on: '2026-12-11' }) }));
+  const c = await b.newPage({ viewport: { width: 1280, height: 900 } }); await c.route('**/rest/v1/rpc/training_certificate', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ code: 'AB12-CD34', name: 'Sample Participant Name', title: 'Mental Health and Wellbeing at Work', client: 'Kebirigo Tea Factory', venue: 'Kebirigo Tea Factory', starts_on: '2026-12-10', ends_on: '2026-12-11' }) }));
+  await c.goto(T + 'certificate/?c=AB12-CD34'); await c.waitForSelector('text=Sample Participant Name', { timeout: 20000 }); await c.waitForTimeout(1200); await c.screenshot({ path: 'shots/33-training-certificate.png', fullPage: true }); console.log('shot 33-training-certificate');
+  console.log(JSON.stringify({ training: tr }));
   await b.close();
 })().catch((e) => { console.log('CHECK FAILED: ' + e.message); process.exit(1); });
