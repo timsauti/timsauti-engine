@@ -77,3 +77,10 @@ select pg_temp.expect((public.training_notes_progress('test-old', '0711000999', 
 select pg_temp.expect((public.training_evaluate('test-old', '0711000999', 'device-uuuuuuuuuuuuuuuu', '{"content":5,"facilitator":5,"overall":5}', '', '', '', true) ->> 'ok') = 'true', 'tester can evaluate without attendance codes');
 select pg_temp.fails($$select public.training_register('test-old', 'Not Tester', '0711000998', 'device-tttttttttttttttt')$$, 'other phones still limited');
 reset role;
+-- Pacing: only the sections the presenter has reached are sent.
+update public.training_programmes set section_slides = '{3,12,18}' where slug = 'customer-care-conflict-resolution';
+update public.training_programme_notes set body = E'Intro\n# One\nA\n# Two\nB\n# Three\nC' where kind = 'full' and programme_id = (select id from public.training_programmes where slug = 'customer-care-conflict-resolution');
+update public.training_sessions set max_slide = 5 where slug = 'test-today';
+set role anon;
+select pg_temp.expect((public.training_notes_for('test-today', '0700000002', 'device-aaaaaaaaaaaaaaaa') ->> 'full') = E'Intro\n# One\nA', 'notes open only up to the presented section');
+reset role;
