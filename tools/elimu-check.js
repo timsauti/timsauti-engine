@@ -56,29 +56,23 @@ const { chromium } = require('playwright');
   const d = await b.newPage({ viewport: { width: 1280, height: 900 } }); await d.goto(B); await d.waitForSelector('text=Sponsor a learner. Change a future.', { timeout: 20000 }); await d.waitForTimeout(1500); await d.screenshot({ path: 'shots/19-home-desktop.png', fullPage: true }); console.log('shot 19-home-desktop');
   console.log(JSON.stringify({ links, pdf9, grade9_subjects: g9, demo_blocked: demoBlocked, form_validation: validation, form_sent: process.env.SEND_TEST_ENQUIRY === '1' }));
   console.log(JSON.stringify({ offline_banner: off, lesson_opens_offline: lessonOffline, errors: errs.slice(0, 5) }));
-  // Timsauti Training: read only, except the bad phone attempt, which the database rejects before saving anything.
+  // Timsauti Training: read only. Data that needs a real participant is replaced by sample data in the browser only.
   const T = 'https://technapesa.co.ke/training/'; const tr = {};
   await p.goto(T); await p.waitForSelector('text=Practical staff training', { timeout: 20000 }); await shot('30-training-home');
-  await p.goto(T + 'session/?s=kebirigo-mental-health'); await p.waitForSelector('text=Mental Health, Stress Management and Substance Abuse', { timeout: 20000 }); tr.session = 'ok'; await shot('31-training-register');
-  await p.fill('#n', 'Check Only'); await p.fill('#p', '123'); await p.click('button[type=submit]'); tr.bad_phone = await p.locator('[role=alert]').innerText({ timeout: 15000 }).catch(() => 'NO ERROR SHOWN');
-  await p.click('[role=tab]:has-text("Evaluate")'); await shot('32-training-evaluate');
-  await p.goto(T + 'session/?s=kebirigo-customer-care'); await p.waitForSelector('text=Customer Care and Service Excellence', { timeout: 20000 }); tr.session2 = 'ok';
+  await p.goto(T + 'session/?s=kebirigo-mental-health'); await p.waitForSelector('text=Mental Health, Stress Management and Substance Abuse', { timeout: 20000 }); tr.session = 'ok';
+  tr.window_note = await p.locator('[role=status]').first().innerText({ timeout: 5000 }).catch(() => 'none'); await shot('31-training-register');
   await p.goto(T + 'certificate/?c=NOPE-NOPE'); tr.bad_code = await p.locator('h1').innerText({ timeout: 15000 });
-  await p.route('**/rest/v1/rpc/training_certificate', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ code: 'AB12-CD34', name: 'Sample Participant Name', title: 'Mental Health, Stress Management and Substance Abuse', client: 'Kebirigo Tea Factory', venue: 'Kebirigo Tea Factory', starts_on: '2026-12-10', ends_on: '2026-12-11' }) }));
-  const c = await b.newPage({ viewport: { width: 1280, height: 900 } }); await c.route('**/rest/v1/rpc/training_certificate', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ code: 'AB12-CD34', name: 'Sample Participant Name', title: 'Mental Health, Stress Management and Substance Abuse', client: 'Kebirigo Tea Factory', venue: 'Kebirigo Tea Factory', starts_on: '2026-12-10', ends_on: '2026-12-11' }) }));
-  await c.goto(T + 'certificate/?c=AB12-CD34'); await c.waitForSelector('text=Sample Participant Name', { timeout: 20000 }); await c.waitForTimeout(1200); await c.screenshot({ path: 'shots/33-training-certificate.png', fullPage: true }); console.log('shot 33-training-certificate');
-  await p.goto('https://technapesa.co.ke/kebirigo'); await p.waitForSelector('text=Choose your training', { timeout: 20000 }); tr.short_link = p.url(); tr.short_sessions = await p.locator('a.tt-card').count(); await shot('34-training-shortlink');
-  const nb = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
-  await nb.route('**/rest/v1/rpc/training_notes_for', (r) => { r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ name: 'Sample Participant', tag: '0000', full: '# Sample heading\nFull notes text sample.\n- point one\n- point two\n> Highlighted note', points: '# Key points sample\n- First point\n- Second point' }) }); });
-  await nb.goto(T + 'session/?s=kebirigo-mental-health'); await nb.click('[role=tab]:has-text("Notes")'); await nb.fill('#np', '0700000000'); await nb.click('text=Open the notes'); await nb.waitForSelector('text=Download key points', { timeout: 15000 }); await nb.waitForTimeout(1000); await nb.screenshot({ path: 'shots/35-training-notes.png', fullPage: true }); console.log('shot 35-training-notes');
-  await nb.evaluate(() => document.body.classList.add('tt-printing-points')); await nb.emulateMedia({ media: 'print' }); await nb.screenshot({ path: 'shots/36-training-points-print.png', fullPage: true }); console.log('shot 36'); await nb.emulateMedia({ media: 'screen' });
-  await nb.route('**/rest/v1/rpc/training_evaluate', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' }));
-  await nb.click('[role=tab]:has-text("Evaluate")'); for (const k of await nb.locator('fieldset').all()) { const b5 = k.locator('button', { hasText: '5' }); if (await b5.count()) await b5.first().click(); }
-  await nb.click('text=Send feedback'); await nb.waitForTimeout(2500); tr.eval_alert = await nb.locator('[role=alert]').allInnerTexts(); await nb.screenshot({ path: 'shots/37-training-review-step.png', fullPage: true }); await nb.waitForSelector('text=Rate us on Google', { timeout: 15000 }).catch(() => { tr.review_step = 'NOT SHOWN'; }); await nb.screenshot({ path: 'shots/37-training-review-step.png' }); console.log('shot 37');
-  await nb.route('**/rest/v1/rpc/training_my_certificate', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'pending', card: { name: 'Sample Participant Name', title: 'Mental Health, Stress Management and Substance Abuse', client: 'Kebirigo Tea Factory', starts_on: '2026-12-10', ends_on: '2026-12-11' } }) }));
-  await nb.click('[role=tab]:has-text("Certificate")'); await nb.waitForSelector('text=Your social media certificate', { timeout: 15000 }).then(() => { tr.social_card = 'ok'; }).catch(() => { tr.social_card = 'NOT SHOWN'; }); await nb.waitForTimeout(800);
-  const src = await nb.locator('img[alt="Social media certificate"]').getAttribute('src').catch(() => null);
-  if (src) { const b64 = await nb.evaluate(async (u) => { const r = await fetch(u); const b = await r.blob(); return await new Promise((ok) => { const f = new FileReader(); f.onload = () => ok(String(f.result).split(',')[1]); f.readAsDataURL(b); }); }, src); require('fs').writeFileSync('shots/38-training-social-card.png', Buffer.from(b64, 'base64')); console.log('shot 38'); }
+  await p.goto('https://technapesa.co.ke/kebirigo'); await p.waitForSelector('text=Choose your training', { timeout: 20000 }); tr.short_sessions = await p.locator('a.tt-card').count();
+  const sample = { code: 'AB12-CD34', number: 'TT-2026-0001', issued_on: '2026-12-11', valid: true, name: 'Sample Participant Name', title: 'Mental Health, Stress Management and Substance Abuse', client: 'Kebirigo Tea Factory', venue: 'Kebirigo Tea Factory', starts_on: '2026-12-10', ends_on: '2026-12-11', organisation: 'Timsauti Training (Timsauti Ltd)', signatory_name: 'Timothy Makasa', signatory_title: 'Director, Timsauti Training', signature: require('fs').readFileSync(__dirname + '/sample-signature.txt', 'utf8').trim() };
+  const c = await b.newPage({ viewport: { width: 1280, height: 900 } });
+  await c.route('**/rest/v1/rpc/training_certificate', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(sample) }));
+  await c.goto(T + 'certificate/?c=AB12-CD34'); await c.waitForSelector('text=Verified certificate', { timeout: 20000 }); await c.waitForTimeout(1500);
+  await c.screenshot({ path: 'shots/33-training-certificate.png', fullPage: true }); console.log('shot 33');
+  await c.emulateMedia({ media: 'print' }); await c.pdf({ path: 'shots/39-training-certificate.pdf', format: 'A4', landscape: true, printBackground: true, preferCSSPageSize: true }); console.log('pdf 39');
+  await c.emulateMedia({ media: 'screen' });
+  const m = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  await m.route('**/rest/v1/rpc/training_certificate', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(sample) }));
+  await m.goto(T + 'certificate/?c=AB12-CD34'); await m.waitForSelector('text=Verified certificate', { timeout: 20000 }); await m.waitForTimeout(1200); await m.screenshot({ path: 'shots/40-training-certificate-phone.png', fullPage: true });
   console.log(JSON.stringify({ training: tr }));
   await b.close();
 })().catch((e) => { console.log('CHECK FAILED: ' + e.message); process.exit(1); });
