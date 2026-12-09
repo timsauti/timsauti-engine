@@ -44,6 +44,7 @@ select pg_temp.fails($$select 1 from public.training_participants$$, 'anon canno
 select pg_temp.fails($$select 1 from public.training_settings$$, 'anon cannot read the signature table');
 reset role;
 update public.training_certificates set approved = true, approved_at = now();
+update public.training_settings set value = 'data:image/png;base64,AAAA' where key = 'signature';
 select pg_temp.expect((select number from public.training_certificates limit 1) ~ '^TT-[0-9]{4}-[0-9]{4}$', 'certificate number assigned on approval');
 set role anon;
 select pg_temp.expect((public.training_certificate((public.training_my_certificate('test-today', '0700000001', 'device-aaaaaaaaaaaaaaaa') ->> 'code')) ->> 'signature') like 'data:image/png;base64,%', 'issued certificate carries the signature');
