@@ -87,6 +87,13 @@ const { chromium } = require('playwright');
     await t.click('[role=tab]:has-text("Evaluate")'); await t.waitForTimeout(3000); run.evaluate_gate = (await t.locator('h2').first().innerText().catch(() => '')).slice(0, 80); await t.screenshot({ path: 'shots/44-test-evaluate.png' });
   } catch (e) { run.error = String(e).slice(0, 200); await t.screenshot({ path: 'shots/49-test-error.png' }); }
   tr.test_run = run;
+  try {
+    const ev = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+    await ev.route('**/rest/v1/rpc/training_my_certificate', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"status":"no_evaluation"}' }));
+    await ev.goto('https://technapesa.co.ke/training/session/?s=test-run'); await ev.evaluate(() => localStorage.setItem('tt_phone_test-run', '0700111222'));
+    await ev.goto('https://technapesa.co.ke/training/session/?s=test-run'); await ev.click('[role=tab]:has-text("Evaluate")'); await ev.waitForSelector('text=Send feedback', { timeout: 15000 });
+    await ev.screenshot({ path: 'shots/45-evaluation.png', fullPage: true }); tr.eval_form = await ev.locator('fieldset').count();
+  } catch (e) { tr.eval_form = 'ERROR ' + String(e).slice(0, 120); }
   console.log(JSON.stringify({ training: tr }));
   await b.close();
 })().catch((e) => { console.log('CHECK FAILED: ' + e.message); process.exit(1); });
