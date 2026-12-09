@@ -15,6 +15,7 @@ select pg_temp.expect((public.training_evaluate('kebirigo-mental-health', '07000
 select pg_temp.expect((public.training_my_certificate('kebirigo-mental-health', '0700000001') ->> 'status') = 'no_review', 'review step comes before certificate');
 select public.training_review_opened('kebirigo-mental-health', '0700000001');
 select pg_temp.expect((public.training_my_certificate('kebirigo-mental-health', '0700000001') ->> 'status') = 'pending', 'certificate waits for approval');
+select pg_temp.expect((public.training_my_certificate('kebirigo-mental-health', '0700000001') -> 'card' ->> 'name') = 'Test Person', 'social card details available before approval');
 do $$ begin perform public.training_admin_sessions(); raise exception 'FAILED: anon admin'; exception when insufficient_privilege or raise_exception then if sqlerrm like 'FAILED%' then raise; end if; raise notice 'ok: anon cannot use admin'; end $$;
 do $$ begin perform 1 from public.training_participants; raise exception 'FAILED: anon table read'; exception when insufficient_privilege then raise notice 'ok: anon cannot read participants'; end $$;
 reset role;
