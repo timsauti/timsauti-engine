@@ -75,6 +75,10 @@ const { chromium } = require('playwright');
   await nb.route('**/rest/v1/rpc/training_evaluate', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' }));
   await nb.click('[role=tab]:has-text("Evaluate")'); for (const k of await nb.locator('fieldset').all()) { const b5 = k.locator('button', { hasText: '5' }); if (await b5.count()) await b5.first().click(); }
   await nb.click('text=Send feedback'); await nb.waitForTimeout(2500); tr.eval_alert = await nb.locator('[role=alert]').allInnerTexts(); await nb.screenshot({ path: 'shots/37-training-review-step.png', fullPage: true }); await nb.waitForSelector('text=Rate us on Google', { timeout: 15000 }).catch(() => { tr.review_step = 'NOT SHOWN'; }); await nb.screenshot({ path: 'shots/37-training-review-step.png' }); console.log('shot 37');
+  await nb.route('**/rest/v1/rpc/training_my_certificate', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'pending', card: { name: 'Sample Participant Name', title: 'Mental Health, Stress Management and Substance Abuse', client: 'Kebirigo Tea Factory', starts_on: '2026-12-10', ends_on: '2026-12-11' } }) }));
+  await nb.click('[role=tab]:has-text("Certificate")'); await nb.waitForSelector('text=Your social media certificate', { timeout: 15000 }).then(() => { tr.social_card = 'ok'; }).catch(() => { tr.social_card = 'NOT SHOWN'; }); await nb.waitForTimeout(800);
+  const src = await nb.locator('img[alt="Social media certificate"]').getAttribute('src').catch(() => null);
+  if (src) { const b64 = await nb.evaluate(async (u) => { const r = await fetch(u); const b = await r.blob(); return await new Promise((ok) => { const f = new FileReader(); f.onload = () => ok(String(f.result).split(',')[1]); f.readAsDataURL(b); }); }, src); require('fs').writeFileSync('shots/38-training-social-card.png', Buffer.from(b64, 'base64')); console.log('shot 38'); }
   console.log(JSON.stringify({ training: tr }));
   await b.close();
 })().catch((e) => { console.log('CHECK FAILED: ' + e.message); process.exit(1); });
