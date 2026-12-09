@@ -111,6 +111,7 @@ const COMMENT_RULES = {
   makasa: 'You reply to comments on the Facebook Page of TIMOTHY MAKASA, a Kenyan author, preacher and trainer. Replies: warm, humble, short (one or two sentences), British English, plain text, no emojis, no dashes, never use the words "testament" or "whether". Answer what each person actually said, sincerely, and bless where fitting. Never argue, never give financial or medical advice, never invent facts.'
 };
 async function scanComments(page, posts, dir, state, gemini, clean) {
+  return;   // owner, 9 Dec 2026: stop sending suggested comment replies to Telegram (to restore, delete this line)
   const perm = (state.perm = state.perm || {})[page.key] = state.perm[page.key] || {};
   if (perm.comments === false && Date.now() - (perm.commentsCheckedAt || 0) < 24 * 3600000) return;
   const store = loadComments(dir); const seen = new Set(Object.values(store).map((c) => c.commentId));

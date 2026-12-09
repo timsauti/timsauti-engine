@@ -572,7 +572,7 @@ async function findNews(dir, state, gemini, clean, recentHeads) {
   const near = (a, b) => { let n = 0; for (const w of a.ws) if (b.ws.has(w)) n++; return n / Math.max(1, Math.min(a.ws.size, b.ws.size)) >= 0.5 && n >= 2; };
   for (const i of fresh) { const o = new Set([outlet(i)]); for (const j of fresh) if (j !== i && (j.key === i.key || near(i, j))) o.add(outlet(j)); i.heat = o.size; }
   const hot = (i) => i.heat >= 3 ? 1 : 0;
-  const uniq = []; const k2 = new Set(); for (const i of fresh.sort((a, b) => (hot(b) - hot(a)) || (b.local - a.local) || (b.heat - a.heat) || (weak(a) - weak(b)) || (b.trust - a.trust))) if (!k2.has(i.key)) { k2.add(i.key); uniq.push(i); }
+  const uniq = []; const k2 = new Set(); for (const i of fresh.sort((a, b) => (b.local - a.local) || (hot(b) - hot(a)) || (b.heat - a.heat) || (weak(a) - weak(b)) || (b.trust - a.trust))) if (!k2.has(i.key)) { k2.add(i.key); uniq.push(i); }
   const pool = uniq.slice(0, 90); state.sautiLastScan = { at: new Date().toISOString(), fetched: all.length, fresh: fresh.length, pool: pool.length }; if (!pool.length) return 0;
   let picks = [];
   try {
@@ -582,12 +582,13 @@ async function findNews(dir, state, gemini, clean, recentHeads) {
       won = L.slice(0, 8).map((x) => `${x.h} (${x.st.reach} people)`); lost = L.slice(-6).map((x) => `${x.h} (${x.st.reach} people)`); } catch (e) {}
     const learn = won.length >= 5 ? `\n- WHAT OUR READERS ARE RESPONDING TO (real reach this week). Best: ${won.join(' | ')}. Weakest: ${lost.join(' | ')}. Pick more stories of the kind that did best (the same sort of people, places and drama) and fewer of the kind that did worst.` : '';
     const ask = () => gemini({ system: SYSTEM_S, user: `You are the news editor of Sauti Media, a Kenyan news Page based in Machakos. From these fresh headlines choose up to 10 to publish now (more is better when there is real news; the owner wants as many real news updates as possible, and wants Sauti Media to be on top of the news):
+- (owner, 9 Dec 2026: "our news is no longer relevant and not local enough") Sauti Media is a LOCAL Page for Machakos, Kitui and Makueni. Pick EVERY [UKAMBANI] story that is real news first. A [KENYA] story is picked ONLY if it is TRENDING, or it directly changes daily life for most Kenyans (fuel, fares, food prices, power, water, exams and school calendars, jobs and recruitment, weather warnings, security alerts, major disasters, a big national decision). Skip stories that matter only to another county or town (for example a Kiambu county law, a women's group in Nyeri, a murder in a Nairobi estate) unless they are TRENDING. Skip celebrity and lifestyle stories (an influencer's or pastor's new car, a celebrity party), routine official statements, and foreign news.
 - First, every story marked TRENDING: several outlets are carrying it right now, so it is what Kenyans are talking about. Pick it unless a rule below forbids it.
 - (owner, 24 Nov: people do not like many official posts; they like easy content that brings laughter, excitement, joy and shock) Then the stories most likely to be shared widely: funny, shocking, surprising, dramatic or heartwarming things that happened to ordinary Kenyans (for example a baby born on a commuter bus), anything touching daily life for millions (fares, fuel, food prices, power, water, exams, jobs, new rules and deadlines), rescues, records and firsts.
 - Important news from anywhere in Kenya that ordinary Kenyans want to know: national decisions, prices, exams, health services, security, weather, disasters, courts, sports, jobs and opportunities, big politics news, county news.
 - (owner, 1 Dec) Pick EVERY job opportunity story: recruitment drives, vacancies, internships, bursaries, scholarships and training slots offered by the government, counties, security forces or well known employers. These draw some of our biggest audiences. Skip any that come only from job agencies, ask for payment, or cannot be traced to the real employer.
 - Pick every [UKAMBANI] story that is real news: stories from Machakos, Kitui and Makueni drew about three times the views of other stories last week.
-- Pick at most two plain official statements (a ministry, county or agency announcing something) per list, and only when they change daily life (prices, exams, deadlines, services). Light, happy celebrity and entertainment moments (weddings, babies, achievements, viral fun) are welcome.
+- Pick at most two plain official statements (a ministry, county or agency announcing something) per list, and only when they change daily life (prices, exams, deadlines, services).
 ${learn}
 - Skip rumours and gossip about private lives, opinion columns, sponsored content, minor foreign news, and political insults or quarrels.
 - Skip any story that rests on unconfirmed accusations against a named person, business or institution (for example claims that a named hospital or company did wrong) unless an official body such as police, a court, a regulator or the government has confirmed or acted on it.
@@ -612,8 +613,9 @@ Return JSON: {"pick":[{"i":number,"sensitive":true|false,"feature":true|false}]}
     picks = (d.pick || []).filter((p) => pool[p.i] && !repeat(pool[p.i].title) && !banned(pool[p.i].title + ' ' + (pool[p.i].desc || '')));
     // a trending story the editor passed over is still taken, as a sensitive one, so it is confirmed in a second outlet before it goes out
     for (let i = 0; i < pool.length && i < 20; i++) if (pool[i].heat >= 4 && !picks.some((p) => p.i === i) && !repeat(pool[i].title) && !banned(pool[i].title + ' ' + (pool[i].desc || ''))) picks.push({ i, sensitive: true, feature: false, trending: true });
-    picks = picks.sort((a, b) => (pool[b.i].heat || 0) - (pool[a.i].heat || 0));   // what the country is talking about goes out first
+    picks = picks.sort((a, b) => ((pool[b.i].local ? 1 : 0) - (pool[a.i].local ? 1 : 0)) || ((pool[b.i].heat || 0) - (pool[a.i].heat || 0)));   // owner, 9 Dec: local stories first, then what the country is talking about   // what the country is talking about goes out first
     picks = picks.filter((p, k) => !picks.slice(0, k).some((q) => sameDW(pool[q.i].title, pool[p.i].title) || overlap(pool[q.i].title, pool[p.i].title) >= 0.5)).slice(0, 10);   // one outlet's version of each story
+    { let nat = 0; picks = picks.filter((p) => pool[p.i].local || pool[p.i].heat >= 3 || ++nat <= 4); }   // owner, 9 Dec: not local enough; at most 4 ordinary national stories a scan
     state.sautiLastScan.trending = pool.filter((f) => f.heat >= 3).slice(0, 6).map((f) => f.heat + ' ' + f.title.slice(0, 60));
   } catch (e) { state.sautiLastScan.error = String(e.message).slice(0, 200); return 0; }
   state.sautiLastScan.picked = picks.length;

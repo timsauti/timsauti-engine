@@ -183,7 +183,11 @@ async function daily({ tg, gemini, clean, token, mask, GV }) {
     }
     ps.push(post); save(ps); audit({ event: 'draft_written', id, kind, topic: post.topic });
   }
-  for (const p of ps.filter((x) => x.status === 'DRAFT' && !x.sentAt)) {
+  // owner, 9 Dec 2026: publish straight without waiting for approval. To return to Telegram approval,
+  // set "auto_publish": false in data/cornerstone/settings.json.
+  const auto = (() => { try { return JSON.parse(fs.readFileSync(path.join(DIR, 'settings.json'), 'utf8')).auto_publish !== false; } catch (e) { return true; } })();
+  if (auto) for (const p of ps.filter((x) => x.status === 'DRAFT' && x.day === day)) { p.status = 'APPROVED'; p.decidedAt = new Date().toISOString(); p.approvedBy = 'auto'; save(ps); audit({ event: 'auto_approved', id: p.id }); }
+  for (const p of ps.filter((x) => !auto && x.status === 'DRAFT' && !x.sentAt)) {
     const text = `CORNERSTONE ${NAME[p.kind] || 'post'}\n\n${p.caption}\n\n${p.hashtags}`;
     const mid = await tg.photo(path.join(ROOT, p.image), (text.length > 1000 ? text.slice(0, 990) + '...' : text), [[['Approve', 'ca|cornerstone|' + p.id], ['Skip', 'cs|cornerstone|' + p.id]]]);
     if (text.length > 1000) await tg.send('Full caption:\n\n' + p.caption + '\n\n' + p.hashtags);

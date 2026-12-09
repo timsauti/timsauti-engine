@@ -37,9 +37,9 @@ const PAGES = [
     // Friday 7pm: the weekly DEBATE (owner, 4 Nov: intriguing debates on the day people are least busy) in place of Talk of the Day
     // weekly review 9 Nov: the 6pm evening question (V) is dropped; its posts reached 167 to 932 people against about 800 for a news story
     // and 1,500 to 6,500 for the 7:30am question, while news after 6pm did best of any time of day (median 976). Evenings now carry news.
-    // English Corner (owner, 14 Nov): one common English error made right, a clean white card, every day at 10:30
-    week: { 0: [['08:00', 'G'], ['13:00', 'T'], ['19:00', 'R'], ['10:30', 'E']], 1: [['13:00', 'T'], ['07:30', 'Q'], ['10:30', 'E']], 2: [['13:00', 'T'], ['07:30', 'Q'], ['10:30', 'E']], 3: [['13:00', 'T'], ['15:00', 'W'], ['07:30', 'Q'], ['10:30', 'E']],
-      4: [['13:00', 'T'], ['07:30', 'Q'], ['10:30', 'E']], 5: [['13:00', 'T'], ['07:30', 'Q'], ['19:00', 'X'], ['10:30', 'E']], 6: [['13:00', 'T'], ['07:30', 'Q'], ['10:30', 'E']] }, tags: ['sautimedia'] }
+    // English Corner stopped (owner, 9 Dec 2026). It was every day at 10:30.
+    week: { 0: [['08:00', 'G'], ['13:00', 'T'], ['19:00', 'R']], 1: [['13:00', 'T'], ['07:30', 'Q']], 2: [['13:00', 'T'], ['07:30', 'Q']], 3: [['13:00', 'T'], ['15:00', 'W'], ['07:30', 'Q']],
+      4: [['13:00', 'T'], ['07:30', 'Q']], 5: [['13:00', 'T'], ['07:30', 'Q'], ['19:00', 'X']], 6: [['13:00', 'T'], ['07:30', 'Q']] }, tags: ['sautimedia'] }
 ];
 const NEWS_SLOTS = { W: 'D' };   // a news or profile slot with nothing approved gets this instead
 
@@ -360,7 +360,7 @@ TODAY IS ${new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10)} (Nairo
 FAIL it if ANY of these is true:
 0. It presents something already past as current or coming: a forecast, event, deadline, exam date or period that ended before today, or old news told as new.
 1. The poster looks broken: mostly empty, an unintended black or white area, a box or shape covering part of it, or a picture that is a map, chart, diagram or drawing. ${(post.sauti && post.sauti.designed) ? '(This poster is a deliberate clean designed text poster with no photo, approved by the owner: judge only that it looks clean, balanced and finished.)' : post.english || post.wit ? '' : '(Every poster must carry a real photograph: a poster with no photo fails.)'}
-2. The poster photo does not fit the story, or shows dead or injured people. Be strict: the photo must show this story's own person, people, place or a scene of the very thing reported. A general picture (a campus, a building, a sculpture, a landscape, a fire or a vehicle from somewhere else) does NOT fit a story about a particular person, a crime, a donation, a death or any human story; FAIL it.
+2. The poster photo shows dead or injured people, or it would MISLEAD a reader: it shows a recognisable person who is not in the story, or a scene that contradicts the story (for example a celebration on a story about a tragedy). A related photo of the same subject, place, county or kind of scene is acceptable even when it is not from the event itself (owner, 9 Dec 2026: good stories must not be dropped because of the photo).
 3. The poster text is hard to read or cut off.
 4. The post text is vague or incomplete: a news story that does not say who, what and where (for national stories, "Kenya" or "across the country" is enough); filler sentences with no facts; or it ends abruptly.
 5. The text and the poster are about different things.
@@ -438,7 +438,14 @@ async function sautiNewsNow(page, posts, notes) {
         if (qc.pass) { audit('sauti', { event: 'theme_photo_used', id: post.id, term }); break; }
         post.sauti.avoid = (post.sauti.avoid || []).concat(path.basename(tp.file));
       }
-      if (!qc.pass) await telegram(`SAUTI: no fitting photo found yet for "${post.headline}". It is held; send a photo for it if you want it out.`).catch(() => {});
+      // owner, 9 Dec 2026: "you are bypassing the most engaging stories on account of photo". Last step: a general photo of the area or of Kenya
+      // from the photo bank (no recognisable faces), and the story goes out; faults other than the photo still stop it.
+      if (!qc.pass && onlyPhotoFit(qc.problems)) {
+        const g = SAUTI.topicPhoto([(item && item.local) ? 'Machakos Ukambani' : 'Kenya Nairobi', post.headline].join(' '), dataDir('sauti'), { ago: SAUTI.recentUse(dataDir('sauti'), posts.filter((q) => q !== post)), avoid: post.sauti.avoid || [] });
+        if (g) { post.sauti.photo = path.relative(ROOT, g.file); post.sauti.credit = g.credit || ''; post.sauti.wide = g.wide || null; post.sauti.designed = false; post.image = design(page, post, posts); save(page.key, posts); }
+        const again = await finalCheck(page, post);
+        if (again.pass || onlyPhotoFit(again.problems)) { qc.pass = true; qc.problems = []; audit('sauti', { event: 'posted_with_general_photo', id: post.id, note: again.problems }); } else Object.assign(qc, again);
+      }
     }
     if (!qc.pass) { post.status = 'REJECTED_QC'; post.qc = qc.problems; audit('sauti', { event: 'rejected_by_final_check', id: post.id, problems: qc.problems }); save(page.key, posts); if (++rejects <= 6) i--; continue; }
     try {
