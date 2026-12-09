@@ -69,3 +69,11 @@ select pg_temp.expect((public.training_certificate((public.training_my_certifica
 select pg_temp.expect((public.training_certificate((public.training_my_certificate('test-today', '0700000001', 'device-aaaaaaaaaaaaaaaa') ->> 'code')) ->> 'signatory_title') = 'Director, Timsauti Training', 'signatory details');
 select pg_temp.expect(public.training_certificate('NOPE-NOPE') is null, 'unknown code not verified');
 reset role;
+-- Tester phone: no window, phone lock or gates.
+update public.training_settings set value = '254711000999' where key = 'test_phones';
+set role anon;
+select pg_temp.expect((public.training_register('test-old', 'Tester', '0711000999', 'device-tttttttttttttttt') ->> 'ok') = 'true', 'tester can register after the 72 hours');
+select pg_temp.expect((public.training_notes_progress('test-old', '0711000999', 'device-uuuuuuuuuuuuuuuu', false) ->> 'done') = 'true', 'tester not held by reading time or phone lock');
+select pg_temp.expect((public.training_evaluate('test-old', '0711000999', 'device-uuuuuuuuuuuuuuuu', '{"content":5,"facilitator":5,"overall":5}', '', '', '', true) ->> 'ok') = 'true', 'tester can evaluate without attendance codes');
+select pg_temp.fails($$select public.training_register('test-old', 'Not Tester', '0711000998', 'device-tttttttttttttttt')$$, 'other phones still limited');
+reset role;
