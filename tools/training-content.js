@@ -10,6 +10,8 @@ const sql = async (query) => {
 };
 const q = (s) => { const tag = '$c' + crypto.randomBytes(4).toString('hex') + '$'; return tag + s + tag; };
 (async () => {
+  const tf = path.join(ROOT, '..', 'test_phones.txt');   // tester phones (owner, 9 Dec): private, never in this repository
+  if (fs.existsSync(tf)) { const list = fs.readFileSync(tf, 'utf8').split(/[\s,]+/).map((x) => x.replace(/\D/g, '')).filter((x) => /^254[17]\d{8}$/.test(x)).join(','); await sql(`update public.training_settings set value = '${list}', updated_at = now() where key = 'test_phones'`); console.log('tester phones loaded: ' + list.split(',').filter(Boolean).length); }
   if (!fs.existsSync(ROOT)) { console.log('no training content in the vault'); return; }
   for (const slug of fs.readdirSync(ROOT).filter((d) => fs.statSync(path.join(ROOT, d)).isDirectory())) {
     const dir = path.join(ROOT, slug); const read = (f) => (fs.existsSync(path.join(dir, f)) ? fs.readFileSync(path.join(dir, f)) : null);
