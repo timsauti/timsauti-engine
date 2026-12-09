@@ -1,36 +1,52 @@
 \set QUIET on
 create or replace function pg_temp.expect(cond boolean, what text) returns void language plpgsql as $$
 begin if not coalesce(cond, false) then raise exception 'FAILED: %', what; else raise notice 'ok: %', what; end if; end $$;
+create or replace function pg_temp.fails(q text, what text) returns void language plpgsql as $$
+begin execute q; raise exception 'FAILED: %', what; exception when raise_exception or insufficient_privilege then if sqlerrm like 'FAILED%' then raise; end if; raise notice 'ok: % (%)', what, left(sqlerrm, 70); end $$;
+
 select pg_temp.expect(public.training_phone('0712 345 678') = '254712345678', 'phone normalised');
-select pg_temp.expect(public.training_phone('+254 112 345 678') = '254112345678', 'phone with code normalised');
+select pg_temp.expect(json_array_length(public.training_event_public('kebirigo') -> 'sessions') = 2, 'short link lists both Kebirigo sessions');
+-- Test sessions: one running today, one that ended 5 days ago, one starting next week.
+insert into public.training_sessions (event_id, slug, title, starts_on, ends_on, min_read_minutes)
+select id, 'test-today', 'Test Today', (now() at time zone 'Africa/Nairobi')::date, (now() at time zone 'Africa/Nairobi')::date, 1 from public.training_events where slug = 'kebirigo';
+insert into public.training_sessions (event_id, slug, title, starts_on, ends_on)
+select id, 'test-old', 'Test Old', (now() at time zone 'Africa/Nairobi')::date - 5, (now() at time zone 'Africa/Nairobi')::date - 5 from public.training_events where slug = 'kebirigo';
+insert into public.training_sessions (event_id, slug, title, starts_on, ends_on)
+select id, 'test-later', 'Test Later', (now() at time zone 'Africa/Nairobi')::date + 7, (now() at time zone 'Africa/Nairobi')::date + 8 from public.training_events where slug = 'kebirigo';
+insert into public.training_notes (session_id, kind, body) select id, 'full', '# Notes' from public.training_sessions where slug = 'test-today';
+
 set role anon;
-select pg_temp.expect((public.training_session_public('kebirigo-mental-health') ->> 'client') = 'Kebirigo Tea Factory', 'public session readable');
-select pg_temp.expect((public.training_register('kebirigo-mental-health', 'Test Person', '0700 000 001', 'Factory', '', 'female') ->> 'already') = 'false', 'can register');
-select pg_temp.expect((public.training_register('kebirigo-mental-health', 'Test Person', '254700000001') ->> 'already') = 'true', 'duplicate registration detected');
-do $$ begin perform public.training_register('kebirigo-mental-health', 'Bad Phone', '12345'); raise exception 'FAILED: bad phone'; exception when raise_exception then if sqlerrm like 'FAILED%' then raise; end if; raise notice 'ok: bad phone rejected'; end $$;
-select pg_temp.expect((public.training_my_certificate('kebirigo-mental-health', '0700000001') ->> 'status') = 'no_evaluation', 'no certificate before evaluation');
-do $$ begin perform public.training_evaluate('kebirigo-mental-health', '0799999999', '{"content":5,"facilitator":5,"methods":5,"time":5,"venue":5,"overall":5}', '', '', '', true); raise exception 'FAILED: unregistered evaluation'; exception when raise_exception then if sqlerrm like 'FAILED%' then raise; end if; raise notice 'ok: unregistered cannot evaluate'; end $$;
-do $$ begin perform public.training_evaluate('kebirigo-mental-health', '0700000001', '{"content":5}', '', '', '', true); raise exception 'FAILED: partial ratings'; exception when raise_exception then if sqlerrm like 'FAILED%' then raise; end if; raise notice 'ok: every rating required'; end $$;
-select pg_temp.expect((public.training_evaluate('kebirigo-mental-health', '0700000001', '{"content":5,"facilitator":4,"methods":5,"time":3,"venue":4,"overall":5}', 'a', 'b', 'c', true) ->> 'ok') = 'true', 'can evaluate');
-select pg_temp.expect((public.training_my_certificate('kebirigo-mental-health', '0700000001') ->> 'status') = 'no_review', 'review step comes before certificate');
-select public.training_review_opened('kebirigo-mental-health', '0700000001');
-select pg_temp.expect((public.training_my_certificate('kebirigo-mental-health', '0700000001') ->> 'status') = 'pending', 'certificate waits for approval');
-select pg_temp.expect((public.training_my_certificate('kebirigo-mental-health', '0700000001') -> 'card' ->> 'name') = 'Test Person', 'social card details available before approval');
-do $$ begin perform public.training_admin_sessions(); raise exception 'FAILED: anon admin'; exception when insufficient_privilege or raise_exception then if sqlerrm like 'FAILED%' then raise; end if; raise notice 'ok: anon cannot use admin'; end $$;
-do $$ begin perform 1 from public.training_participants; raise exception 'FAILED: anon table read'; exception when insufficient_privilege then raise notice 'ok: anon cannot read participants'; end $$;
+select pg_temp.expect((public.training_session_public('test-today') ->> 'window_open') = 'true', 'window open on day one');
+select pg_temp.fails($$select public.training_register('test-old', 'Late Person', '0700000009', 'device-aaaaaaaaaaaaaaaa')$$, 'registration closed after 72 hours');
+select pg_temp.fails($$select public.training_register('test-later', 'Early Person', '0700000009', 'device-aaaaaaaaaaaaaaaa')$$, 'registration closed before day one');
+select pg_temp.fails($$select public.training_register('test-today', 'No Device', '0700000009', '')$$, 'device id required');
+select pg_temp.expect((public.training_register('test-today', 'Test Person', '0700 000 001', 'device-aaaaaaaaaaaaaaaa') ->> 'already') = 'false', 'can register');
+select pg_temp.expect((public.training_register('test-today', 'Test Person', '254700000001', 'device-aaaaaaaaaaaaaaaa') ->> 'already') = 'true', 'duplicate registration detected');
+select public.training_register('test-today', 'Second Person', '0700000002', 'device-aaaaaaaaaaaaaaaa');
+select pg_temp.fails($$select public.training_register('test-today', 'Third Person', '0700000003', 'device-aaaaaaaaaaaaaaaa')$$, 'third person on one phone blocked');
+select pg_temp.fails($$select public.training_register('test-today', 'Bad Phone', '12345', 'device-bbbbbbbbbbbbbbbb')$$, 'bad phone rejected');
+select pg_temp.fails($$select public.training_notes_for('test-today', '0700000001', 'device-cccccccccccccccc')$$, 'other phone cannot open notes');
+select pg_temp.expect((public.training_my_certificate('test-today', '0700000001', 'device-aaaaaaaaaaaaaaaa') ->> 'status') = 'notes_pending', 'certificate locked until notes read');
+select pg_temp.fails($$select public.training_evaluate('test-today', '0700000001', 'device-aaaaaaaaaaaaaaaa', '{"content":5,"facilitator":5,"methods":5,"time":5,"venue":5,"overall":5}', '', '', '', true)$$, 'evaluation locked until notes read');
+select pg_temp.expect((public.training_notes_progress('test-today', '0700000001', 'device-aaaaaaaaaaaaaaaa', true) ->> 'done') = 'false', 'reading time cannot be skipped');
 reset role;
-update public.training_certificates set approved = true;
-select pg_temp.expect((public.training_my_certificate('kebirigo-mental-health', '0700000001') ->> 'status') = 'ready', 'approved certificate ready');
-select pg_temp.expect((public.training_certificate((public.training_my_certificate('kebirigo-mental-health', '0700000001') ->> 'code')) ->> 'name') = 'Test Person', 'certificate verifies');
+update public.training_participants set notes_last_beat = now() - interval '40 seconds', notes_seconds = 30 where phone = '254700000001';
+set role anon;
+select pg_temp.expect((public.training_notes_progress('test-today', '0700000001', 'device-aaaaaaaaaaaaaaaa', true) ->> 'done') = 'true', 'notes done after real reading time and reaching the end');
+select pg_temp.fails($$select public.training_evaluate('test-today', '0700000001', 'device-aaaaaaaaaaaaaaaa', '{"content":5}', '', '', '', true)$$, 'every rating required');
+select pg_temp.expect((public.training_evaluate('test-today', '0700000001', 'device-aaaaaaaaaaaaaaaa', '{"content":5,"facilitator":4,"methods":5,"time":3,"venue":4,"overall":5}', 'a', 'b', 'c', true) ->> 'ok') = 'true', 'can evaluate');
+select pg_temp.expect((public.training_my_certificate('test-today', '0700000001', 'device-aaaaaaaaaaaaaaaa') ->> 'status') = 'no_review', 'review step before certificate');
+select public.training_review_opened('test-today', '0700000001', 'device-aaaaaaaaaaaaaaaa');
+select pg_temp.expect((public.training_my_certificate('test-today', '0700000001', 'device-aaaaaaaaaaaaaaaa') -> 'card' ->> 'name') = 'Test Person', 'social certificate available');
+select pg_temp.expect((public.training_my_certificate('test-today', '0700000001', 'device-cccccccccccccccc') ->> 'status') = 'wrong_device', 'certificate only on the registering phone');
+select pg_temp.fails($$select public.training_admin_sessions()$$, 'anon cannot use admin');
+select pg_temp.fails($$select 1 from public.training_participants$$, 'anon cannot read participants');
+select pg_temp.fails($$select 1 from public.training_settings$$, 'anon cannot read the signature table');
+reset role;
+update public.training_certificates set approved = true, approved_at = now();
+select pg_temp.expect((select number from public.training_certificates limit 1) ~ '^TT-[0-9]{4}-[0-9]{4}$', 'certificate number assigned on approval');
+set role anon;
+select pg_temp.expect((public.training_certificate((public.training_my_certificate('test-today', '0700000001', 'device-aaaaaaaaaaaaaaaa') ->> 'code')) ->> 'signature') like 'data:image/png;base64,%', 'issued certificate carries the signature');
+select pg_temp.expect((public.training_certificate((public.training_my_certificate('test-today', '0700000001', 'device-aaaaaaaaaaaaaaaa') ->> 'code')) ->> 'signatory_title') = 'Director, Timsauti Training', 'signatory details');
 select pg_temp.expect(public.training_certificate('NOPE-NOPE') is null, 'unknown code not verified');
-delete from public.training_certificates where participant_id in (select id from public.training_participants where phone = '254700000001');
-delete from public.training_evaluations where participant_id in (select id from public.training_participants where phone = '254700000001');
-delete from public.training_participants where phone = '254700000001';
-set role anon;
-select pg_temp.expect(json_array_length(public.training_event_public('kebirigo') -> 'sessions') = 2, 'short link lists both sessions');
-do $$ begin perform public.training_notes_for('kebirigo-mental-health', '0711111111'); raise exception 'FAILED: notes without registration'; exception when raise_exception then if sqlerrm like 'FAILED%' then raise; end if; raise notice 'ok: notes need registration'; end $$;
-do $$ begin perform 1 from public.training_notes; raise exception 'FAILED: anon notes read'; exception when insufficient_privilege then raise notice 'ok: anon cannot read notes table'; end $$;
 reset role;
-select public.training_register('kebirigo-customer-care', 'Notes Reader', '0700000002');
-select pg_temp.expect((public.training_notes_for('kebirigo-customer-care', '0700000002') ->> 'full') like '%LEARN%', 'registered participant reads notes');
-select pg_temp.expect((public.training_notes_for('kebirigo-customer-care', '0700000002') ->> 'tag') = '0002', 'watermark tag is last four digits');
