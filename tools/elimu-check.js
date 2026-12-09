@@ -73,6 +73,20 @@ const { chromium } = require('playwright');
   const m = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
   await m.route('**/rest/v1/rpc/training_certificate', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(sample) }));
   await m.goto(T + 'certificate/?c=AB12-CD34'); await m.waitForSelector('text=Verified certificate', { timeout: 20000 }); await m.waitForTimeout(1200); await m.screenshot({ path: 'shots/40-training-certificate-phone.png', fullPage: true });
+  // Real participant run in the hidden test session (test data only).
+  const t = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 }); const run = {};
+  try {
+    await t.goto('https://technapesa.co.ke/t/timsauti-test'); await t.waitForSelector('text=Register', { timeout: 20000 }); run.landing = t.url();
+    if (await t.locator('#n').count()) { await t.fill('#n', 'Check Robot Participant'); await t.fill('#p', '0700111222'); await t.click('button[type=submit]'); await t.waitForTimeout(2500); }
+    run.registered = (await t.locator('h2').first().innerText().catch(() => '')).slice(0, 60);
+    await t.click('[role=tab]:has-text("Notes")'); await t.waitForTimeout(2500);
+    if (await t.locator('text=Starting quiz').count()) { for (const fs of await t.locator('fieldset').all()) await fs.locator('input[type=radio]').first().check(); await shot('41-test-quiz'); await t.click('text=Submit answers'); await t.waitForSelector('text=You scored', { timeout: 15000 }); run.quiz = await t.locator('text=You scored').innerText(); await t.click('text=Open the notes'); }
+    await t.waitForSelector('text=Reading progress', { timeout: 20000 }); await t.screenshot({ path: 'shots/42-test-notes.png' });
+    run.checkin_box = await t.locator('text=Today\'s attendance').count();
+    await t.click('[role=tab]:has-text("Slides")'); await t.waitForSelector('img[alt^="Slide"]', { timeout: 20000 }); await t.waitForTimeout(1500); await t.screenshot({ path: 'shots/43-test-slides.png' }); run.slides = await t.locator('text=/\\d+ of \\d+/').first().innerText();
+    await t.click('[role=tab]:has-text("Evaluate")'); await t.waitForTimeout(3000); run.evaluate_gate = (await t.locator('h2').first().innerText().catch(() => '')).slice(0, 80); await t.screenshot({ path: 'shots/44-test-evaluate.png' });
+  } catch (e) { run.error = String(e).slice(0, 200); await t.screenshot({ path: 'shots/49-test-error.png' }); }
+  tr.test_run = run;
   console.log(JSON.stringify({ training: tr }));
   await b.close();
 })().catch((e) => { console.log('CHECK FAILED: ' + e.message); process.exit(1); });
