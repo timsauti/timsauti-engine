@@ -94,6 +94,15 @@ const { chromium } = require('playwright');
     await ev.goto('https://technapesa.co.ke/training/session/?s=test-run'); await ev.click('[role=tab]:has-text("Evaluate")'); await ev.waitForSelector('text=Send feedback', { timeout: 15000 });
     await ev.screenshot({ path: 'shots/45-evaluation.png', fullPage: true }); tr.eval_form = await ev.locator('fieldset').count();
   } catch (e) { tr.eval_form = 'ERROR ' + String(e).slice(0, 120); }
+  try {
+    const sc = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+    await sc.route('**/rest/v1/rpc/training_my_certificate', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'pending', card: { name: 'Timothy Muli Makasa', title: 'Mental Health, Stress Management and Substance Abuse', client: 'Kebirigo Tea Factory', venue: 'Kebirigo Tea Factory', starts_on: '2026-12-10', ends_on: '2026-12-11' } }) }));
+    await sc.goto('https://technapesa.co.ke/training/session/?s=test-run'); await sc.evaluate(() => localStorage.setItem('tt_phone_test-run', '0700111222'));
+    await sc.goto('https://technapesa.co.ke/training/session/?s=test-run'); await sc.click('[role=tab]:has-text("Certificate")'); await sc.waitForSelector('img[alt="Social media certificate"]', { timeout: 20000 });
+    const src = await sc.locator('img[alt="Social media certificate"]').getAttribute('src');
+    const b64 = await sc.evaluate(async (u) => { const r = await fetch(u); const bl = await r.blob(); return await new Promise((ok) => { const f = new FileReader(); f.onload = () => ok(String(f.result).split(',')[1]); f.readAsDataURL(bl); }); }, src);
+    require('fs').writeFileSync('shots/38-training-social-card.png', Buffer.from(b64, 'base64')); tr.social_card = 'ok';
+  } catch (e) { tr.social_card = 'ERROR ' + String(e).slice(0, 120); }
   console.log(JSON.stringify({ training: tr }));
   await b.close();
 })().catch((e) => { console.log('CHECK FAILED: ' + e.message); process.exit(1); });
