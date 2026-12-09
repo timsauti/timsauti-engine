@@ -458,3 +458,22 @@ function englishCard({ wrong, right, rule, wrongEx, rightEx, num }) {
   return toPng(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">${P.join('')}</svg>`);
 }
 module.exports.englishCard = englishCard;
+
+// ---------- Sauti colour post (owner, 9 Dec 2026: "see how Tuko does it when it has no photos") ----------
+// A story with no fitting photo goes out as a bold solid colour post: one bright colour, the headline in large white letters
+// in the middle, our logo small in the corner. The colour changes from post to post.
+const COLOUR_POSTS = ['#C400FF', '#E0261B', '#0B57D0', '#00897B', '#EF6C00', '#6A1B9A', '#C2185B', '#2E7D32'];
+function colourCard(spec) {
+  const W = 1080, H = 1080;
+  const text = String(spec.text || '').trim();
+  const n = [...text].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7); const bg = spec.colour || COLOUR_POSTS[n % COLOUR_POSTS.length];
+  const f = fitRange(text, 900, 640, 'Poppins', 700, 'normal', 92, 48);
+  const lh = f.size * 1.18, y0 = (H - f.lines.length * lh) / 2 + f.size * 0.8;
+  const logoF = path.join(__dirname, 'assets', 'sauti_logo.png');
+  const logo = fs.existsSync(logoF) ? `<rect x="${W - 178}" y="26" width="150" height="150" rx="24" fill="#ffffff"/><image href="data:image/png;base64,${fs.readFileSync(logoF).toString('base64')}" x="${W - 172}" y="32" width="138" height="138" preserveAspectRatio="xMidYMid meet"/>` : '';
+  const label = String(spec.label || '').toUpperCase().slice(0, 24);
+  const tag = /BREAKING|ALERT/.test(label) ? `<rect x="${(W - (label.length * 19 + 60)) / 2}" y="${y0 - f.size - 90}" width="${label.length * 19 + 60}" height="56" rx="28" fill="#ffffff"/><text x="${W / 2}" y="${y0 - f.size - 52}" text-anchor="middle" font-family="Poppins" font-weight="700" font-size="28" letter-spacing="2" fill="${bg}">${esc(label)}</text>` : '';
+  const lines = f.lines.map((l, i) => `<text x="${W / 2}" y="${(y0 + i * lh).toFixed(1)}" text-anchor="middle" font-family="Poppins" font-weight="700" font-size="${f.size}" fill="#ffffff">${esc(l)}</text>`).join('');
+  return new Resvg(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><rect width="${W}" height="${H}" fill="${bg}"/>${logo}${tag}${lines}</svg>`, { font: FONT_OPTS, fitTo: { mode: 'width', value: W } }).render().asPng();
+}
+module.exports.colourCard = colourCard;

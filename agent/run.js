@@ -3,7 +3,7 @@
 // 2) write and design upcoming posts for today and tomorrow. State lives in data/<page>/posts.json.
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
-const { renderCard, photoFrame, sautiCard, workCard, threadCard } = require('./card');
+const { renderCard, photoFrame, sautiCard, workCard, threadCard, colourCard } = require('./card');
 const SAUTI = require('./sauti');
 const X = require('./extras');
 
@@ -173,13 +173,13 @@ function design(page, post, posts) {
     // owner, 26 Nov: a story about two or more people never takes a bank photo of just one of them; both side by side instead
     if (!s.photo && !s.designed && Array.isArray(s.people) && s.people.length >= 2) { try { const pp = SAUTI.pairBank(s.people, dataDir('sauti')); if (pp) { s.photo = path.relative(ROOT, pp.file); s.credit = pp.credit || ''; s.wide = pp.wide; post.sauti = s; } } catch (e) {} }
     if (!s.photo && !s.designed && !(Array.isArray(s.people) && s.people.length >= 2)) { try { const bp = SAUTI.bankPhoto([s.card, post.headline].join(' '), dataDir('sauti')); if (bp && !(s.avoid || []).includes(path.basename(bp.file))) { s.photo = path.relative(ROOT, bp.file); s.credit = bp.credit || ''; s.wide = bp.wide || null; post.sauti = s; } } catch (e) {} }
-    if (!s.photo && !s.designed) {
+    if (!s.photo && !s.designed && !s.flat) {
       // owner rule (10 Nov): no photo over and over. The photo least recently on a poster wins, and one on the last 200 posters is not repeated while another fits
       const tp = SAUTI.topicPhoto([s.photoHint || '', s.label, s.card, post.headline, post.caption].join(' '), dataDir('sauti'), { ago: SAUTI.recentUse(dataDir('sauti'), posts.filter((q) => q !== post)), avoid: s.avoid || [] });
       if (tp) { s.photo = path.relative(ROOT, tp.file); s.credit = tp.credit; s.photoFits = !!tp.fits; post.sauti = s; }
     }
     const logo = undefined;   // the cleaned logo in agent/assets/sauti_logo.png
-    png = sautiCard({ label: s.label, text: s.card || post.headline, sub: s.sub, highlight: s.highlight, wide: s.photo ? s.wide || null : null, bg: s.photo ? path.join(ROOT, s.photo) : null, credit: s.photo ? s.credit : '', logo });
+    png = s.flat && !s.photo ? colourCard({ text: s.card || post.headline, label: s.label }) : sautiCard({ label: s.label, text: s.card || post.headline, sub: s.sub, highlight: s.highlight, wide: s.photo ? s.wide || null : null, bg: s.photo ? path.join(ROOT, s.photo) : null, credit: s.photo ? s.credit : '', logo });
   } else if (page.key === 'timsauti') {
     const f = leastUsed(PEOPLE, posts, 'lib:'); photoId = 'lib:' + f; layout = 'clean';
     const P = post.poster || { headline: post.headline.split(' ').slice(0, 7).join(' '), points: [] };
@@ -336,7 +336,7 @@ async function finalCheck(page, post) {
   if (page.key === 'sauti' && post.fromNews && cap.length < 250) problems.push('story too thin');
   if (SWAHILI.test(cap)) problems.push('kiswahili');
   if (/found unique ways|has been doing great|various ways|many things/i.test(cap)) problems.push('vague filler');
-  if (page.key === 'sauti' && !post.english && !(post.sauti && (post.sauti.photo || post.sauti.designed))) problems.push('poster has no photo (owner rule: no graphic without a photo)');
+  if (page.key === 'sauti' && !post.english && !(post.sauti && (post.sauti.photo || post.sauti.designed || post.sauti.flat))) problems.push('poster has no photo (owner rule: no graphic without a photo)');
   if (problems.length) return { pass: false, problems };
   if (page.key === 'sauti' && post.sauti && post.sauti.photo) {
     const pm = await photoMatch(post); post.sauti.photoScore = pm.score;
@@ -352,14 +352,14 @@ async function finalCheck(page, post) {
       if (flat > 0.5) return { pass: false, problems: ['poster photo did not draw (mostly blank)'] };
     } catch (e) {}
   }
-  const extra = (post.sauti && post.sauti.designed) ? ' This is a deliberate clean designed news poster with no photo, used because no honest photo of this story exists (the owner prefers it to a misleading photo); do not fail it for having no photo.' : post.english ? ' This is the English Corner: a deliberate clean white lesson card with no photo by design (the owner asked for it); do not fail it for having no photo, and check the English on it is correct.' : post.wit ? ' This is a deliberate text card (dark background, note paper, red circles), with no photo by design; do not fail it for having no photo.' : page.key === 'makasa' ? ' The photo is of the Page owner: his whole head and face must be fully in view, never cut at the top.' : '';
+  const extra = (post.sauti && post.sauti.flat && !post.sauti.photo) ? ' This is a deliberate solid colour text post (a bright colour with the headline in large white letters, the way big Kenyan news Pages post stories that have no photo); it has no photo by design: do not fail it for having no photo, only check the text on it is correct and readable.' : (post.sauti && post.sauti.designed) ? ' This is a deliberate clean designed news poster with no photo, used because no honest photo of this story exists (the owner prefers it to a misleading photo); do not fail it for having no photo.' : post.english ? ' This is the English Corner: a deliberate clean white lesson card with no photo by design (the owner asked for it); do not fail it for having no photo, and check the English on it is correct.' : post.wit ? ' This is a deliberate text card (dark background, note paper, red circles), with no photo by design; do not fail it for having no photo.' : page.key === 'makasa' ? ' The photo is of the Page owner: his whole head and face must be fully in view, never cut at the top.' : '';
   try {
     const v = await gemini({ system: 'You are the strict chief editor of a professional Kenyan Facebook Page. You approve only posts you would be proud to publish. Output only JSON.',
       user: `Check this ${page.name} post. The image is the poster that goes with it.${extra}
 TODAY IS ${new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10)} (Nairobi time).
 FAIL it if ANY of these is true:
 0. It presents something already past as current or coming: a forecast, event, deadline, exam date or period that ended before today, or old news told as new.
-1. The poster looks broken: mostly empty, an unintended black or white area, a box or shape covering part of it, or a picture that is a map, chart, diagram or drawing. ${(post.sauti && post.sauti.designed) ? '(This poster is a deliberate clean designed text poster with no photo, approved by the owner: judge only that it looks clean, balanced and finished.)' : post.english || post.wit ? '' : '(Every poster must carry a real photograph: a poster with no photo fails.)'}
+1. The poster looks broken: mostly empty, an unintended black or white area, a box or shape covering part of it, or a picture that is a map, chart, diagram or drawing. ${(post.sauti && post.sauti.flat && !post.sauti.photo) ? '(This is a deliberate solid colour text post with no photo: judge only that the words are readable and correct.)' : (post.sauti && post.sauti.designed) ? '(This poster is a deliberate clean designed text poster with no photo, approved by the owner: judge only that it looks clean, balanced and finished.)' : post.english || post.wit ? '' : '(Every poster must carry a real photograph: a poster with no photo fails.)'}
 2. The poster photo shows dead or injured people, or it would MISLEAD a reader: it shows a recognisable person who is not in the story, or a scene that contradicts the story (for example a celebration on a story about a tragedy). A related photo of the same subject, place, county or kind of scene is acceptable even when it is not from the event itself (owner, 9 Dec 2026: good stories must not be dropped because of the photo).
 3. The poster text is hard to read or cut off.
 4. The post text is vague or incomplete: a news story that does not say who, what and where (for national stories, "Kenya" or "across the country" is enough); filler sentences with no facts; or it ends abruptly.
@@ -441,10 +441,10 @@ async function sautiNewsNow(page, posts, notes) {
       // owner, 9 Dec 2026: "you are bypassing the most engaging stories on account of photo". Last step: a general photo of the area or of Kenya
       // from the photo bank (no recognisable faces), and the story goes out; faults other than the photo still stop it.
       if (!qc.pass && onlyPhotoFit(qc.problems)) {
-        const g = SAUTI.topicPhoto([(item && item.local) ? 'Machakos Ukambani' : 'Kenya Nairobi', post.headline].join(' '), dataDir('sauti'), { ago: SAUTI.recentUse(dataDir('sauti'), posts.filter((q) => q !== post)), avoid: post.sauti.avoid || [] });
-        if (g) { post.sauti.photo = path.relative(ROOT, g.file); post.sauti.credit = g.credit || ''; post.sauti.wide = g.wide || null; post.sauti.designed = false; post.image = design(page, post, posts); save(page.key, posts); }
+        // owner, 9 Dec (Tuko example): a solid colour post with the headline in large white letters, not an unrelated photo
+        post.sauti.photo = null; post.sauti.credit = ''; post.sauti.wide = null; post.sauti.designed = false; post.sauti.flat = true; post.image = design(page, post, posts); save(page.key, posts);
         const again = await finalCheck(page, post);
-        if (again.pass || onlyPhotoFit(again.problems)) { qc.pass = true; qc.problems = []; audit('sauti', { event: 'posted_with_general_photo', id: post.id, note: again.problems }); } else Object.assign(qc, again);
+        if (again.pass || onlyPhotoFit(again.problems)) { qc.pass = true; qc.problems = []; audit('sauti', { event: 'posted_as_colour_post', id: post.id, note: again.problems }); } else Object.assign(qc, again);
       }
     }
     if (!qc.pass) { post.status = 'REJECTED_QC'; post.qc = qc.problems; audit('sauti', { event: 'rejected_by_final_check', id: post.id, problems: qc.problems }); save(page.key, posts); if (++rejects <= 6) i--; continue; }
