@@ -68,6 +68,19 @@ set role anon;
 select pg_temp.expect((public.training_certificate((public.training_my_certificate('test-today', '0700000001', 'device-aaaaaaaaaaaaaaaa') ->> 'code')) ->> 'signature') like 'data:image/png;base64,%', 'issued certificate carries the signature');
 select pg_temp.expect((public.training_certificate((public.training_my_certificate('test-today', '0700000001', 'device-aaaaaaaaaaaaaaaa') ->> 'code')) ->> 'signatory_title') = 'Director, Timsauti Training', 'signatory details');
 select pg_temp.expect(public.training_certificate('NOPE-NOPE') is null, 'unknown code not verified');
+-- Revoked certificates (phase 1): verification says REVOKED, the number also works, the signature is withheld.
+reset role;
+create temp table rc as select code, number from public.training_certificates where approved limit 1;
+select pg_temp.expect((public.training_certificate((select number from rc)) ->> 'status') = 'VALID', 'certificate number verifies as VALID');
+update public.training_certificates set approved = false, revoked_at = now() where code = (select code from rc);
+select pg_temp.expect((public.training_certificate((select code from rc)) ->> 'status') = 'REVOKED', 'revoked certificate shows REVOKED');
+select pg_temp.expect((public.training_certificate((select code from rc)) ->> 'signature') is null, 'revoked certificate has no signature');
+select pg_temp.expect((public.training_certificate((select code from rc)) ->> 'phone') is null, 'verification never shows the phone number');
+update public.training_certificates set approved = true, revoked_at = null where code = (select code from rc);
+set role anon;
+select pg_temp.expect(json_array_length(public.training_site() -> 'programmes') = 12, 'visitors see the 12 published programmes');
+select pg_temp.fails($$select public.training_admin_catalogue()$$, 'visitors cannot open the catalogue editor');
+select pg_temp.fails($$select public.training_admin_setting('contact_phone', '0700000000')$$, 'visitors cannot change the contact number');
 reset role;
 -- Tester phone: no window, phone lock or gates.
 update public.training_settings set value = '254711000999' where key = 'test_phones';

@@ -5,9 +5,10 @@ begin if not coalesce(cond, false) then raise exception 'FAILED: %', what; else 
 create or replace function pg_temp.fails(q text, what text) returns void language plpgsql as $$
 begin begin execute q; exception when others then raise notice 'ok: %', what; return; end; raise exception 'FAILED: %', what; end $$;
 set role anon;
-select pg_temp.expect((public.training_book('Kebirigo Tea Factory', 'Jane Test', '0712 345 678', 'jane@example.com', 'Customer Experience and Service Excellence', null, 40, 'Two days please') ->> 'ok') = 'true', 'a visitor can send a booking request');
+select pg_temp.expect((public.training_book('Kebirigo Tea Factory', 'Jane Test', '0712 345 678', 'jane@example.com', 'Customer Experience and Service Excellence', null, 40, 'Two days please', 'Kisii', 'Physical') ->> 'ok') = 'true', 'a visitor can send a booking request');
 select pg_temp.fails($$select public.training_book('Org', 'Jane', '12345', null, 'Topic', null, null, null)$$, 'a bad phone number is refused');
 select pg_temp.fails($$select public.training_book('Org', 'Jane', '0712345678', null, 'Topic', current_date - 3, null, null)$$, 'a past date is refused');
+select pg_temp.fails($$select public.training_book('Org', 'Jane', '0712345679', null, 'Topic', null, null, null, null, 'Online')$$, 'an unknown delivery format is refused');
 select pg_temp.fails($$select count(*) from public.training_bookings$$, 'visitors cannot read requests');
 select pg_temp.fails($$select public.training_admin_bookings()$$, 'visitors cannot use the admin list');
 reset role;
