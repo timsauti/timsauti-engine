@@ -10,6 +10,8 @@ const { chromium } = require('playwright');
   await p.goto(B + '?v=sponsor'); await p.waitForSelector('text=Meet the learners'); await p.waitForSelector('text=DEMONSTRATION PROFILE', { timeout: 20000 }); await shot('1b-sponsor');
   await p.locator('a', { hasText: 'View profile' }).first().click(); await p.waitForSelector('text=My educational needs'); await shot('1c-profile');
   await p.goto(B + '?v=partner'); await p.waitForSelector('text=Send a partnership enquiry'); await shot('1d-partner');
+  { const r = await p.request.head('https://technapesa.co.ke/elimu/notes/form-4-mathematics.pdf'); pdf9['form4-maths'] = r.status(); }
+  await p.goto(B + '?v=learn&g=Form%204'); await p.waitForSelector('text=Form 4 subjects', { timeout: 20000 }).catch(() => {}); const f4 = await p.locator('button.el-card').count(); await shot('19-form-4');
   await p.goto(B + '?v=learn&g=Grade%209'); await p.waitForSelector('text=Grade 9 subjects'); await shot('1e-grade9');
   await p.goto(B + '?v=learn'); await p.waitForSelector('text=Mathematics'); await shot('2-subjects');
   await p.locator('button', { hasText: 'Grade 7 · ' }).filter({ hasText: 'Mathematics' }).first().click(); await p.waitForSelector('text=Changing fractions'); await shot('3-subject');
@@ -54,7 +56,7 @@ const { chromium } = require('playwright');
   await p.fill('input[type=email]', 'test@example.com'); await p.fill('textarea', 'Automated test of the partnership form. Please mark as closed.');
   await p.click('button:has-text("Send partnership enquiry")'); await p.waitForSelector('text=Thank you.', { timeout: 15000 }); await shot('18-form-sent'); }
   const d = await b.newPage({ viewport: { width: 1280, height: 900 } }); await d.goto(B); await d.waitForSelector('text=Sponsor a learner. Change a future.', { timeout: 20000 }); await d.waitForTimeout(1500); await d.screenshot({ path: 'shots/19-home-desktop.png', fullPage: true }); console.log('shot 19-home-desktop');
-  console.log(JSON.stringify({ links, pdf9, grade9_subjects: g9, demo_blocked: demoBlocked, form_validation: validation, form_sent: process.env.SEND_TEST_ENQUIRY === '1' }));
+  console.log(JSON.stringify({ links, pdf9, grade9_subjects: g9, form4_subjects: f4, demo_blocked: demoBlocked, form_validation: validation, form_sent: process.env.SEND_TEST_ENQUIRY === '1' }));
   console.log(JSON.stringify({ offline_banner: off, lesson_opens_offline: lessonOffline, errors: errs.slice(0, 5) }));
   // Timsauti Training: read only. Data that needs a real participant is replaced by sample data in the browser only.
   const T = 'https://technapesa.co.ke/training/'; const tr = {};
