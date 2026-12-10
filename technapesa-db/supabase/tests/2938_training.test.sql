@@ -79,8 +79,8 @@ select pg_temp.fails($$select public.training_register('test-old', 'Not Tester',
 reset role;
 -- Pacing: only the sections the presenter has reached are sent.
 update public.training_programmes set section_slides = '{3,12,18}' where slug = 'customer-care-conflict-resolution';
-update public.training_programme_notes set body = E'Intro\n# One\nA\n# Two\nB\n# Three\nC' where kind = 'full' and programme_id = (select id from public.training_programmes where slug = 'customer-care-conflict-resolution');
-update public.training_sessions set max_slide = 5 where slug = 'test-today';
+insert into public.training_programme_notes (programme_id, kind, body) select id, 'full', E'Intro\n# One\nA\n# Two\nB\n# Three\nC' from public.training_programmes where slug = 'customer-care-conflict-resolution' on conflict (programme_id, kind) do update set body = excluded.body;
+update public.training_sessions set max_slide = 5, programme_id = (select id from public.training_programmes where slug = 'customer-care-conflict-resolution') where slug = 'test-today';
 set role anon;
 select pg_temp.expect((public.training_notes_for('test-today', '0700000002', 'device-aaaaaaaaaaaaaaaa') ->> 'full') = E'Intro\n# One\nA', 'notes open only up to the presented section');
 reset role;

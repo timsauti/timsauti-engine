@@ -1,2 +1,2 @@
--- Removed from this public repository. Training notes are kept in the private vault.
+-- Kebirigo notes now live in the private vault (training/content) and are loaded by the database workflow.
 select 1;
