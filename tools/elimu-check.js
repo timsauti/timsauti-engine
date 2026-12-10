@@ -60,7 +60,11 @@ const { chromium } = require('playwright');
   console.log(JSON.stringify({ offline_banner: off, lesson_opens_offline: lessonOffline, errors: errs.slice(0, 5) }));
   // Timsauti Training: read only. Data that needs a real participant is replaced by sample data in the browser only.
   const T = 'https://technapesa.co.ke/training/'; const tr = {};
-  await p.goto(T); await p.waitForSelector('text=Practical staff training', { timeout: 20000 }); await shot('30-training-home');
+  await p.goto(T); await p.waitForSelector('text=Building People.', { timeout: 20000 }); await p.waitForSelector('a.th-prog', { timeout: 20000 }); tr.home_cards = await p.locator('a.th-prog').count(); await shot('30-training-home');
+  await p.goto(T + 'programmes/'); await p.waitForSelector('a.tc-item', { timeout: 20000 }); tr.catalogue = await p.locator('a.tc-item').count(); await p.fill('input[type=search]', 'stress'); tr.search_stress = await p.locator('a.tc-item').count(); await shot('34-training-programmes');
+  await p.goto(T + 'programme/?p=mental-wellness-stress'); await p.waitForSelector('text=Key topics covered', { timeout: 20000 }); await shot('35-training-programme');
+  await p.goto(T + 'certificate/?c=ZZZZ-ZZZZ'); await p.waitForSelector('text=NOT FOUND', { timeout: 20000 }); tr.not_found = true;
+  { const mm = await b.newPage({ viewport: { width: 390, height: 844 } }); await mm.goto(T); await mm.waitForSelector('a.th-prog', { timeout: 20000 }); await mm.waitForTimeout(1500); await mm.screenshot({ path: 'shots/36-training-home-phone.png', fullPage: true }); tr.phone_overflow = await mm.evaluate(() => document.documentElement.scrollWidth > window.innerWidth); await mm.close(); }
   await p.goto(T + 'session/?s=kebirigo-mental-health'); await p.waitForSelector('text=Mental Health, Stress Management and Substance Abuse', { timeout: 20000 }); tr.session = 'ok';
   tr.window_note = await p.locator('[role=status]').first().innerText({ timeout: 5000 }).catch(() => 'none'); await shot('31-training-register');
   await p.goto(T + 'certificate/?c=NOPE-NOPE'); tr.bad_code = await p.locator('h1').innerText({ timeout: 15000 });
