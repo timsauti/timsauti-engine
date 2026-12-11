@@ -320,7 +320,7 @@ async function photoMatch(post) {
 Look ONLY at this photograph. Would a reader looking at it with the headline feel it truly shows this story? Score:
 5 = it shows this story's own person, people, place or event.
 4 = it shows exactly the same kind of thing the story is about, in a Kenyan setting (a court building for a court case, a police vehicle or officers for an arrest, a maize field for a maize pest, a matatu or road for a road story, a hospital for a health story), with nothing that contradicts the story.
-3 = it shows a closely related scene or subject (a Kenyan market for a market story, police officers for a police service story, a school for an education story) and nothing in it contradicts the story.
+3 = it shows a closely related scene or subject clearly in Kenya or Africa (a Kenyan market for a market story, Kenyan police officers for a police service story, a Kenyan school for an education story) and nothing in it contradicts the story. A scene clearly outside Africa (foreign police, a foreign city) scores 2.
 2 or 1 = it shows something else (a campus for a sick child, a bush fire for a gun arrest, a skyline for farming), or it could mislead.
 Also 1 if it shows a different named person than the story is about. Return JSON {"score":1-5,"shows":"what the photo shows, in a few words","why":"few words"}`,
       audio: { mime: 'image/jpeg', data: b64 } });

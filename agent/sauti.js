@@ -404,7 +404,7 @@ async function commonsPhoto(query, dir, gemini, story) {
 }
 // the story's own lead photo, as the outlet published it, so news shows the real people involved (owner, 2 Nov).
 // It is shown whole on the poster (no face is cut) with a small "Photo: <outlet>" credit on the poster itself.
-async function articlePhoto(link, outlet, dir, gemini, story, sensitive, direct) {
+async function articlePhoto(link, outlet, dir, gemini, story, sensitive, direct, related) {
   if (!link || (!direct && /news\.google\.|bing\.com/.test(link))) return null;
   try {
     let url;
@@ -433,7 +433,7 @@ async function articlePhoto(link, outlet, dir, gemini, story, sensitive, direct)
     if (w < 600 || ht < 300) { try { fs.unlinkSync(file); } catch (e) {} return null; }
     if (gemini) {
       let ok = false;
-      try { const v = await gemini({ system: 'You check photos for a Kenyan news Page. Output only JSON.', user: `Story: "${story}". This is ${direct ? 'a photo found on the web for this story' : 'the lead photo the news outlet published with this story'}. Approve it only if ALL of these are true: it is a real photograph (not a logo, a graphic made mostly of text, a map, chart, screenshot, or a video frame with a play button); ${direct ? 'it shows this story\'s own people, place or event, OR a closely related real scene in Kenya or Africa (police officers for a police story, a busy road for a traffic story, a classroom for a school story, a market for a market story), with no different named person and nothing that contradicts the story' : 'it fits this story'}; it shows no dead, injured or bleeding people and no child shown in a degrading way (a patient being cared for, or a child in a positive story, is fine)${sensitive ? '; and because this is a crime, court, death or accusation story, it shows only public officials or public figures, police, a court building or a place, never a private suspect, victim or grieving relative' : ''}. Another outlet's logo or watermark must not appear on our poster: say where one sits ("top" for the top band or top corners, "bottom" for the bottom band or bottom corners, "middle" if it is across the centre, "none" if there is none). Return JSON: {"ok":true|false,"logo":"none|top|bottom|middle"}`, audio: { mime: 'image/jpeg', data: fs.readFileSync(file).toString('base64') } }); ok = v && v.ok === true;
+      try { const v = await gemini({ system: 'You check photos for a Kenyan news Page. Output only JSON.', user: `Story: "${story}". This is ${direct ? 'a photo found on the web for this story' : related ? 'the lead photo of a Kenyan news report on a related subject' : 'the lead photo the news outlet published with this story'}. Approve it only if ALL of these are true: it is a real photograph (not a logo, a graphic made mostly of text, a map, chart, screenshot, or a video frame with a play button); ${direct || related ? 'it shows this story\'s own people, place or event, OR a closely related real scene clearly in Kenya or Africa (Kenyan police officers for a police story, a busy road for a traffic story, a classroom for a school story, a market for a market story), with no different named person and nothing that contradicts the story' : 'it fits this story'}; it shows no dead, injured or bleeding people and no child shown in a degrading way (a patient being cared for, or a child in a positive story, is fine)${sensitive ? '; and because this is a crime, court, death or accusation story, it shows only public officials or public figures, police, a court building or a place, never a private suspect, victim or grieving relative' : ''}. Another outlet's logo or watermark must not appear on our poster: say where one sits ("top" for the top band or top corners, "bottom" for the bottom band or bottom corners, "middle" if it is across the centre, "none" if there is none). Return JSON: {"ok":true|false,"logo":"none|top|bottom|middle"}`, audio: { mime: 'image/jpeg', data: fs.readFileSync(file).toString('base64') } }); ok = v && v.ok === true;
         const where = String((v && v.logo) || 'none').toLowerCase();
         if (ok && where === 'middle') ok = false;   // a logo across the centre cannot be cut away
         if (ok && (where === 'top' || where === 'bottom')) {   // cut the band that carries the other outlet's logo
@@ -453,7 +453,22 @@ async function articlePhoto(link, outlet, dir, gemini, story, sensitive, direct)
 // photo checker (real photo, fits the story, no other outlet's logo across it) and credited to the site it came from.
 async function webPhotos(queries, dir, gemini, story, avoid, sensitive) {
   avoid = avoid || []; webPhotos.last = [];
-  for (const q of [...new Set((queries || []).map((x) => String(x || '').trim()).filter((x) => x.length > 3))].slice(0, 4)) {
+  const Q = [...new Set((queries || []).map((x) => String(x || '').trim()).filter((x) => x.length > 3))].slice(0, 4);
+  // 1) Kenyan news reports found with each query (names, places, institutions): their lead photos are real Kenyan news photos
+  for (const q of Q) {
+    try {
+      const xml = await (await fetch('https://www.bing.com/news/search?format=rss&mkt=en-KE&q=' + encodeURIComponent(q), { headers: BROWSER, signal: AbortSignal.timeout(20000) })).text();
+      const items = parseRss(xml).slice(0, 6); webPhotos.last.push('news ' + q + ': ' + items.length);
+      for (const b of items) {
+        let link = b.link; const m = link.match(/[?&]url=([^&]+)/); if (m) link = decodeURIComponent(m[1]);
+        let outlet = b.source || ''; try { outlet = outlet || new URL(link).hostname.replace(/^www\./, ''); } catch (e) { continue; }
+        const ph = await articlePhoto(link, outlet, dir, gemini, story, sensitive, '', true);
+        if (ph && !avoid.includes(path.basename(ph.file))) { webPhotos.last.push('used news photo ' + outlet); return ph; }
+      }
+    } catch (e) {}
+  }
+  // 2) a web image search
+  for (const q of Q) {
     try {
       const h = await (await fetch('https://www.bing.com/images/search?q=' + encodeURIComponent(q) + '&qft=+filterui:imagesize-large+filterui:photo-photo&form=IRFLTR&first=1', { headers: BROWSER, signal: AbortSignal.timeout(20000) })).text();
       const hits = [...h.matchAll(/murl&quot;:&quot;(.*?)&quot;.*?purl&quot;:&quot;(.*?)&quot;/g)].map((m) => ({ img: m[1], page: m[2] }))
