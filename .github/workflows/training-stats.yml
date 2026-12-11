@@ -1,0 +1,12 @@
+name: Training session counts
+on:
+  workflow_dispatch:
+    inputs: { slug: { description: 'Session short name', required: true } }
+permissions: { contents: read }
+jobs:
+  stats:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: node tools/training-stats.js "${{ inputs.slug }}"
+        env: { SUPABASE_ACCESS_TOKEN: '${{ secrets.SUPABASE_ACCESS_TOKEN }}' }
