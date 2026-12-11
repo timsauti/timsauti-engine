@@ -64,3 +64,17 @@ set role anon;
 select pg_temp.expect((public.elimu_cv_start('{}'::jsonb, repeat('We are hiring a clerk who is careful with records and filing. ', 3), (select j ->> 'ref' from c1))::jsonb ->> 'amount')::int = 50, 'a saved paid CV is reused for a new job at the add on price only');
 reset role;
 delete from public.elimu_guidance_reports;
+-- CV preview before payment: partial only
+set role anon;
+create temp table c3 as select public.elimu_cv_start('{"name":"Jane Test","experience":[{"title":"Clerk","org":"Test Ltd","points":["a","b","c"]}],"education":[],"skills":["S1","S2","S3","S4","S5","S6"]}'::jsonb)::jsonb j;
+reset role;
+select public.elimu_cv_save((select j ->> 'ref' from c3), '{"cv":{"name":"Jane Test","experience":[{"title":"Clerk","org":"Test Ltd","points":["A one","B two","C three"]}],"skills":["S1","S2","S3","S4","S5","S6"],"referees":[{"name":"R"}]},"cover_letter":["p1","p2","p3"]}');
+set role anon;
+create temp table c4 as select public.elimu_report_get((select j ->> 'ref' from c3))::jsonb j;
+select pg_temp.expect((select jsonb_array_length(j #> '{result,cv,experience,0,points}') from c4) = 1 and (select (j #>> '{result,cv,experience,0,hidden}')::int from c4) = 2, 'unpaid preview sends only the first duty point');
+select pg_temp.expect((select jsonb_array_length(j #> '{result,cv,skills}') from c4) = 4 and (select jsonb_array_length(j #> '{result,cv,referees}') from c4) = 0, 'unpaid preview holds back skills and referees');
+select pg_temp.expect((select jsonb_array_length(j #> '{result,cover_letter}') from c4) = 1 and (select (j #>> '{result,letter_hidden}')::int from c4) = 2, 'unpaid preview sends only the first cover letter paragraph');
+reset role;
+update public.elimu_guidance_reports set status = 'paid' where ref = (select j ->> 'ref' from c3);
+select pg_temp.expect(jsonb_array_length(public.elimu_report_get((select j ->> 'ref' from c3))::jsonb #> '{result,cv,experience,0,points}') = 3, 'after payment the full CV is released');
+delete from public.elimu_guidance_reports;
