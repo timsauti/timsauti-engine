@@ -90,7 +90,7 @@ const { chromium } = require('playwright');
       const ed = c.locator('fieldset input'); await ed.nth(0).fill('KCSE (C+)'); await ed.nth(1).fill('Test Secondary School'); await ed.nth(3).fill('2022');
       await c.locator('textarea').nth(0).fill('Microsoft Excel\nCustomer service\nFiling');
       await c.click('button:has-text("Next")'); await c.click('button:has-text("Next")');
-      await c.click('button:has-text("Continue to payment")'); await c.waitForURL(/\/elimu\/report\//, { timeout: 30000 });
+      await c.click('button:has-text("Write my CV")'); await c.waitForURL(/\/elimu\/report\//, { timeout: 30000 });
       cv.ref = new URL(c.url()).searchParams.get('r');
       await c.waitForSelector('.cv-guard', { timeout: 90000 }); await c.waitForTimeout(1500); cv.previewHidden = await c.locator('.cv-more').count(); cv.downloadsBeforePay = await c.locator('text=Download PDF').count();
       await c.screenshot({ path: 'shots/52-cv-preview.png', fullPage: true });
