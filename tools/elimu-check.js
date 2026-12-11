@@ -72,6 +72,35 @@ const { chromium } = require('playwright');
     kj.ref = new URL(k.url()).searchParams.get('r'); kj.lock = await k.locator('.sg-lock').innerText().catch(() => ''); kj.pay = await k.locator('text=Unlock the full report').count();
     await k.waitForTimeout(1000); await k.screenshot({ path: 'shots/50-kjsea-preview.png', fullPage: true }); console.log('KJSEA ' + JSON.stringify(kj)); await k.close();
   } catch (e) { console.log('KJSEA FAILED ' + String(e).slice(0, 200)); }
+  // CV Maker end to end (11 Dec 2026): a one time free code made privately for this check, then removed
+  if (process.env.SUPABASE_ACCESS_TOKEN) {
+    const API = 'https://api.supabase.com/v1/projects/kbaetbnzurntvhcqzihc/database/query';
+    const sql = async (query) => (await fetch(API, { method: 'POST', headers: { Authorization: 'Bearer ' + process.env.SUPABASE_ACCESS_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify({ query }) })).json();
+    const code = 'RB' + require('crypto').randomBytes(4).toString('hex').toUpperCase(); const cv = {};
+    try {
+      await sql(`insert into public.elimu_free_codes (code, note, uses_left) values ('${code}', 'robot check', 1)`);
+      const c = await b.newPage({ viewport: { width: 390, height: 844 } });
+      await c.goto('https://technapesa.co.ke/elimu/cv/'); await c.waitForSelector('text=How would you like to start?', { timeout: 20000 });
+      await c.click('button:has-text("Create a new CV")'); await c.click('button:has-text("Continue")');
+      const ins = c.locator('input'); await ins.nth(0).fill('Robot Check Person'); await ins.nth(2).fill('0700000000'); await ins.nth(4).fill('Machakos');
+      await c.click('button:has-text("Next")');
+      const ex = c.locator('fieldset input'); await ex.nth(0).fill('Records Clerk'); await ex.nth(1).fill('Test Traders Ltd'); await ex.nth(3).fill('Jan 2023'); await ex.nth(4).fill('Present');
+      await c.locator('fieldset textarea').first().fill('kept the filing of invoices\nanswered customer calls\nprepared weekly stock sheets in excel');
+      await c.click('button:has-text("Next")');
+      const ed = c.locator('fieldset input'); await ed.nth(0).fill('KCSE (C+)'); await ed.nth(1).fill('Test Secondary School'); await ed.nth(3).fill('2022');
+      await c.locator('textarea').nth(0).fill('Microsoft Excel\nCustomer service\nFiling');
+      await c.click('button:has-text("Next")'); await c.click('button:has-text("Next")');
+      await c.click('button:has-text("Continue to payment")'); await c.waitForURL(/\/elimu\/report\//, { timeout: 30000 });
+      cv.ref = new URL(c.url()).searchParams.get('r');
+      await c.click('text=I have a free code'); await c.fill('input[placeholder="Free code"]', code); await c.click('button:has-text("Use code")');
+      await c.waitForSelector('#cv-doc', { timeout: 90000 }); await c.waitForTimeout(1500);
+      cv.text = (await c.locator('#cv-doc').innerText()).slice(0, 900);
+      await c.screenshot({ path: 'shots/51-cv-done.png', fullPage: true }); await c.close();
+    } catch (e) { cv.error = String(e).slice(0, 300); }
+    await sql(`delete from public.elimu_free_codes where code = '${code}'`).catch(() => {});
+    if (cv.ref) await sql(`delete from public.elimu_guidance_reports where ref = '${cv.ref}'`).catch(() => {});
+    console.log('CVCHECK ' + JSON.stringify(cv));
+  }
   const T = 'https://technapesa.co.ke/training/'; const tr = {};
   await p.goto(T); await p.waitForSelector('text=Building People.', { timeout: 20000 }); await p.waitForSelector('a.th-prog', { timeout: 20000 }); tr.home_cards = await p.locator('a.th-prog').count(); await shot('30-training-home');
   await p.goto(T + 'programmes/'); await p.waitForSelector('a.tc-item', { timeout: 20000 }); tr.catalogue = await p.locator('a.tc-item').count(); await p.fill('input[type=search]', 'stress'); tr.search_stress = await p.locator('a.tc-item').count(); await shot('34-training-programmes');
