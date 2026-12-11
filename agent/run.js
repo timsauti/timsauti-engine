@@ -320,12 +320,13 @@ async function photoMatch(post) {
 Look ONLY at this photograph. Would a reader looking at it with the headline feel it truly shows this story? Score:
 5 = it shows this story's own person, people, place or event.
 4 = it shows exactly the same kind of thing the story is about, in a Kenyan setting (a court building for a court case, a police vehicle or officers for an arrest, a maize field for a maize pest, a matatu or road for a road story, a hospital for a health story), with nothing that contradicts the story.
-3 = it shows something in the same broad area only.
+3 = it shows a closely related scene or subject (a Kenyan market for a market story, police officers for a police service story, a school for an education story) and nothing in it contradicts the story.
 2 or 1 = it shows something else (a campus for a sick child, a bush fire for a gun arrest, a skyline for farming), or it could mislead.
 Also 1 if it shows a different named person than the story is about. Return JSON {"score":1-5,"shows":"what the photo shows, in a few words","why":"few words"}`,
       audio: { mime: 'image/jpeg', data: b64 } });
     const sc = Number(v && v.score) || 0;
-    return { ok: sc >= (stock ? 4 : 3), score: sc, why: String((v && (v.shows + ': ' + v.why)) || '').slice(0, 160) };
+    return { ok: sc >= 3, score: sc,   // owner, 11 Dec 2026: a closely related photo (a market for a market story) is fine; only unrelated or misleading ones are refused
+      why: String((v && (v.shows + ': ' + v.why)) || '').slice(0, 160) };
   } catch (e) { return { ok: false, score: 0, why: 'photo test could not run' }; }
 }
 async function finalCheck(page, post) {
@@ -420,6 +421,20 @@ async function sautiNewsNow(page, posts, notes) {
     // owner, 14 Nov ("you should not kill stories"): a good story is never dropped for want of a photo.
     // 3) a real photo of the PLACE or INSTITUTION in the story (Kilungu, a KMTC campus, a county headquarters); 4) else a clean designed poster
     //    with no photo at all, carrying the place line, which can never mislead. Faults other than the photo still stop the post.
+    // owner, 11 Dec 2026: a deep web search for a photo of the story itself, before any place, theme or colour poster
+    if (!qc.pass && onlyPhotoFit(qc.problems)) {
+      const avoid = (post.sauti.avoid || []).concat(post.sauti.photo ? [path.basename(post.sauti.photo)] : []); post.sauti.avoid = avoid;
+      let qs = [String(post.headline || '').replace(/[^A-Za-z0-9' ]/g, ' ').replace(/\s+/g, ' ').trim()];
+      try { const t = await gemini({ system: 'You help a Kenyan news desk find a news photo on the web. Output only JSON.', user: `Story headline: "${post.headline}". Story: "${String(post.caption || '').slice(0, 600)}".\nGive three short web image search queries (3 to 6 words each) most likely to find a real news photograph of THIS story: the named people, the place, the institution or the event, with "Kenya" where it helps. Return {"q":["...","...","..."]}` }); if (t && Array.isArray(t.q)) qs = qs.concat(t.q.map(String)); } catch (e) {}
+      for (let k = 0; k < 2 && !qc.pass; k++) {
+        const wp = await SAUTI.webPhotos(qs, path.join(ROOT, 'data', 'sauti'), gemini, post.headline, post.sauti.avoid, !!item.sensitive).catch(() => null);
+        if (!wp) break;
+        post.sauti.photo = path.relative(ROOT, wp.file); post.sauti.credit = wp.credit || ''; post.sauti.wide = wp.wide || null; post.sauti.designed = false; post.sauti.flat = false;
+        post.image = design(page, post, posts); save(page.key, posts); Object.assign(qc, await finalCheck(page, post));
+        audit('sauti', { event: qc.pass ? 'web_photo_used' : 'web_photo_refused', id: post.id, tried: SAUTI.webPhotos.last });
+        if (!qc.pass) post.sauti.avoid = (post.sauti.avoid || []).concat(path.basename(wp.file));
+      }
+    }
     if (!qc.pass && onlyPhotoFit(qc.problems)) {
       const avoid = (post.sauti.avoid || []).concat(post.sauti.photo ? [path.basename(post.sauti.photo)] : []); post.sauti.avoid = avoid;
       const pl = await SAUTI.placePhoto(post.headline, post.caption, gemini, path.join(ROOT, 'data', 'sauti'), avoid).catch(() => null);

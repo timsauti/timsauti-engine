@@ -347,6 +347,17 @@ const audit = (o) => fs.appendFileSync(path.join(ROOT, 'data', PAGE, 'audit.json
       const j = await r.json().catch(() => ({})); out.push(Object.keys(t)[0] + ' ' + r.status + ' ' + mask(JSON.stringify(j)).slice(0, 160)); if (r.ok) break;
     }
     audit({ event: 'hideobj', target: TARGET, results: out }); console.log(out.join('\n'));
+  } else if (ACTION === 'photosearch') {
+    // TARGET = post ids separated by commas: runs the deep web photo search for each story and saves what it found (nothing is posted)
+    process.env.SELFTEST = '1'; const R = require('./run'); const S = require('./sauti');
+    const posts = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'sauti', 'posts.json'), 'utf8')); const out = [];
+    for (const id of String(TARGET).split(',').map((x) => x.trim())) {
+      const p = posts.find((x) => x.id === id); if (!p) continue;
+      const ph = await S.webPhotos([String(p.headline || '').replace(/[^A-Za-z0-9' ]/g, ' ')], path.join(ROOT, 'data', 'sauti'), R.gemini, p.headline, [], false).catch((e) => null);
+      let score = null; if (ph) { const q = JSON.parse(JSON.stringify(p)); q.owner = false; q.sauti = Object.assign({}, q.sauti, { photo: path.relative(ROOT, ph.file) }); score = await R.photoMatch(q).catch(() => null); }
+      out.push({ id, headline: p.headline, found: ph ? path.relative(ROOT, ph.file) : null, credit: ph && ph.credit, score, tried: S.webPhotos.last });
+    }
+    fs.writeFileSync(path.join(ROOT, 'data', 'photo_search_test.json'), JSON.stringify({ at: new Date().toISOString(), out }, null, 1)); console.log(JSON.stringify(out, null, 1));
   } else if (ACTION === 'phototest') {
     // TARGET = post ids separated by commas: runs the picture test on each and records the scores (nothing is posted)
     process.env.SELFTEST = '1'; const R = require('./run');

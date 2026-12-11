@@ -404,16 +404,20 @@ async function commonsPhoto(query, dir, gemini, story) {
 }
 // the story's own lead photo, as the outlet published it, so news shows the real people involved (owner, 2 Nov).
 // It is shown whole on the poster (no face is cut) with a small "Photo: <outlet>" credit on the poster itself.
-async function articlePhoto(link, outlet, dir, gemini, story, sensitive) {
-  if (!link || /news\.google\.|bing\.com/.test(link)) return null;
+async function articlePhoto(link, outlet, dir, gemini, story, sensitive, direct) {
+  if (!link || (!direct && /news\.google\.|bing\.com/.test(link))) return null;
   try {
-    const r = await fetch(link, { headers: BROWSER, redirect: 'follow', signal: AbortSignal.timeout(25000) }); if (!r.ok) return null;
-    const h = await r.text();
-    const metas = (h.match(/<meta[^>]+>/gi) || []);
-    const meta = (re) => { for (const m of metas) if (re.test(m)) { const c = m.match(/content\s*=\s*["']([^"']+)["']/i); if (c) return c[1]; } return ''; };
-    let url = meta(/(property|name)\s*=\s*["']og:image(:secure_url|:url)?["']/i) || meta(/(property|name)\s*=\s*["']twitter:image(:src)?["']/i);
-    if (!url) return null;
-    url = new URL(url.replace(/&amp;/g, '&'), r.url || link).href;
+    let url;
+    if (direct) url = direct;   // an image found by the web image search: its page is the referer and the credit
+    else {
+      const r = await fetch(link, { headers: BROWSER, redirect: 'follow', signal: AbortSignal.timeout(25000) }); if (!r.ok) return null;
+      const h = await r.text();
+      const metas = (h.match(/<meta[^>]+>/gi) || []);
+      const meta = (re) => { for (const m of metas) if (re.test(m)) { const c = m.match(/content\s*=\s*["']([^"']+)["']/i); if (c) return c[1]; } return ''; };
+      url = meta(/(property|name)\s*=\s*["']og:image(:secure_url|:url)?["']/i) || meta(/(property|name)\s*=\s*["']twitter:image(:src)?["']/i);
+      if (!url) return null;
+      url = new URL(url.replace(/&amp;/g, '&'), r.url || link).href;
+    }
     if (/logo|placeholder|default[-_.]|favicon|\.svg(\?|$)|\.gif(\?|$)/i.test(url)) return null;
     const ir = await fetch(url, { headers: { 'user-agent': BROWSER['user-agent'], accept: 'image/avif,image/webp,image/jpeg,image/png,*/*', referer: link }, signal: AbortSignal.timeout(30000) }); if (!ir.ok) return null;
     const raw = Buffer.from(await ir.arrayBuffer()); if (raw.length < 20000) return null;   // icons and tiny thumbnails
@@ -429,7 +433,7 @@ async function articlePhoto(link, outlet, dir, gemini, story, sensitive) {
     if (w < 600 || ht < 300) { try { fs.unlinkSync(file); } catch (e) {} return null; }
     if (gemini) {
       let ok = false;
-      try { const v = await gemini({ system: 'You check photos for a Kenyan news Page. Output only JSON.', user: `Story: "${story}". This is the lead photo the news outlet published with this story. Approve it only if ALL of these are true: it is a real photograph (not a logo, a graphic made mostly of text, a map, chart, screenshot, or a video frame with a play button); it fits this story; it shows no dead, injured or bleeding people and no child shown in a degrading way (a patient being cared for, or a child in a positive story, is fine)${sensitive ? '; and because this is a crime, court, death or accusation story, it shows only public officials or public figures, police, a court building or a place, never a private suspect, victim or grieving relative' : ''}. Another outlet's logo or watermark must not appear on our poster: say where one sits ("top" for the top band or top corners, "bottom" for the bottom band or bottom corners, "middle" if it is across the centre, "none" if there is none). Return JSON: {"ok":true|false,"logo":"none|top|bottom|middle"}`, audio: { mime: 'image/jpeg', data: fs.readFileSync(file).toString('base64') } }); ok = v && v.ok === true;
+      try { const v = await gemini({ system: 'You check photos for a Kenyan news Page. Output only JSON.', user: `Story: "${story}". This is ${direct ? 'a photo found on the web for this story' : 'the lead photo the news outlet published with this story'}. Approve it only if ALL of these are true: it is a real photograph (not a logo, a graphic made mostly of text, a map, chart, screenshot, or a video frame with a play button); it fits this story; it shows no dead, injured or bleeding people and no child shown in a degrading way (a patient being cared for, or a child in a positive story, is fine)${sensitive ? '; and because this is a crime, court, death or accusation story, it shows only public officials or public figures, police, a court building or a place, never a private suspect, victim or grieving relative' : ''}. Another outlet's logo or watermark must not appear on our poster: say where one sits ("top" for the top band or top corners, "bottom" for the bottom band or bottom corners, "middle" if it is across the centre, "none" if there is none). Return JSON: {"ok":true|false,"logo":"none|top|bottom|middle"}`, audio: { mime: 'image/jpeg', data: fs.readFileSync(file).toString('base64') } }); ok = v && v.ok === true;
         const where = String((v && v.logo) || 'none').toLowerCase();
         if (ok && where === 'middle') ok = false;   // a logo across the centre cannot be cut away
         if (ok && (where === 'top' || where === 'bottom')) {   // cut the band that carries the other outlet's logo
@@ -442,6 +446,30 @@ async function articlePhoto(link, outlet, dir, gemini, story, sensitive) {
     const dm2 = String(cp.spawnSync(ff, ['-hide_banner', '-i', file], { timeout: 20000 }).stderr || '').match(/,\s*(\d{3,5})x(\d{3,5})/);
     return { file, credit: 'Photo: ' + String(outlet || 'news report').replace(/^the /i, 'The ').slice(0, 40), wide: dm2 ? { w: +dm2[1], h: +dm2[2] } : { w, h: ht } };
   } catch (e) { return null; }
+}
+
+// owner, 11 Dec 2026 ("get looking for photos that match every news ... never use those block colours before you do a deep search"):
+// a web image search for the story itself. Each query gives up to five large photos; each is downloaded, checked by the
+// photo checker (real photo, fits the story, no other outlet's logo across it) and credited to the site it came from.
+async function webPhotos(queries, dir, gemini, story, avoid, sensitive) {
+  avoid = avoid || []; webPhotos.last = [];
+  for (const q of [...new Set((queries || []).map((x) => String(x || '').trim()).filter((x) => x.length > 3))].slice(0, 4)) {
+    try {
+      const h = await (await fetch('https://www.bing.com/images/search?q=' + encodeURIComponent(q) + '&qft=+filterui:imagesize-large+filterui:photo-photo&form=IRFLTR&first=1', { headers: BROWSER, signal: AbortSignal.timeout(20000) })).text();
+      const hits = [...h.matchAll(/murl&quot;:&quot;(.*?)&quot;.*?purl&quot;:&quot;(.*?)&quot;/g)].map((m) => ({ img: m[1], page: m[2] }))
+        .concat([...h.matchAll(/purl&quot;:&quot;(.*?)&quot;.*?murl&quot;:&quot;(.*?)&quot;/g)].map((m) => ({ img: m[2], page: m[1] })));
+      const seen = new Set(); let tried = 0;
+      webPhotos.last.push(q + ': ' + hits.length + ' found');
+      for (const x of hits) {
+        if (tried >= 5 || seen.has(x.img) || /\.(svg|gif)(\?|$)|logo|icon|clipart|vector|cartoon|illustration|shutterstock|alamy|gettyimages|istockphoto|dreamstime|123rf|depositphotos/i.test(x.img + ' ' + x.page)) continue;
+        seen.add(x.img); tried++;
+        let outlet = ''; try { outlet = new URL(x.page).hostname.replace(/^www\./, ''); } catch (e) { continue; }
+        const ph = await articlePhoto(x.page, outlet, dir, gemini, story, sensitive, x.img);
+        if (ph && !avoid.includes(path.basename(ph.file))) { webPhotos.last.push('used ' + outlet); return ph; }
+      }
+    } catch (e) { webPhotos.last.push(q + ': search failed'); }
+  }
+  return null;
 }
 // owner, 26 Nov: two people in one story are shown together. Two portraits side by side, each framed around the upper body,
 // as one wide picture that the poster shows whole above the headline (no face is ever cut at an edge).
@@ -897,4 +925,4 @@ Return JSON: {"topic":"three to six words","label":"POLITICS or LEADERSHIP or EC
     photo: photo ? path.relative(path.join(dir, '..', '..'), photo.file) : null, photoCredit: photo ? photo.credit : '' };
 }
 
-module.exports = { pairPhoto, pairBank, joinTwo, placePhoto, storyPhotos, leaderBank, imgDims, official, breaking, recentUse, leaderFromNews, DW, sameDW, sameStoryText, gnResolve, articleText, draftKamba, kambaNews, topicPhoto, articlePhoto, storyPhoto, bankPhoto, research, checked, writeTalk, commonsPhoto, writeDidYouKnow, writeBusinessTip, draftProfile, writeOwn, findNews, isSautiTip, saveTip, draftTips, sendDrafts, decide, takeApproved, SYSTEM_S };
+module.exports = { webPhotos, pairPhoto, pairBank, joinTwo, placePhoto, storyPhotos, leaderBank, imgDims, official, breaking, recentUse, leaderFromNews, DW, sameDW, sameStoryText, gnResolve, articleText, draftKamba, kambaNews, topicPhoto, articlePhoto, storyPhoto, bankPhoto, research, checked, writeTalk, commonsPhoto, writeDidYouKnow, writeBusinessTip, draftProfile, writeOwn, findNews, isSautiTip, saveTip, draftTips, sendDrafts, decide, takeApproved, SYSTEM_S };
