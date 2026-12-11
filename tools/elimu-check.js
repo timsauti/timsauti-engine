@@ -143,10 +143,17 @@ const { chromium } = require('playwright');
     run.registered = (await t.locator('h2').first().innerText().catch(() => '')).slice(0, 60);
     await t.click('[role=tab]:has-text("Notes")'); await t.waitForTimeout(2500);
     if (await t.locator('text=Starting quiz').count()) { for (const fs of await t.locator('fieldset').all()) await fs.locator('input[type=radio]').first().check(); await shot('41-test-quiz'); await t.click('text=Submit answers'); await t.waitForSelector('text=You scored', { timeout: 15000 }); run.quiz = await t.locator('text=You scored').innerText(); await t.click('text=Open the notes'); }
-    await t.waitForSelector('text=Reading progress', { timeout: 20000 }); await t.screenshot({ path: 'shots/42-test-notes.png' });
+    await t.waitForTimeout(2500); run.review_card = await t.locator('text=Rate us on Google').count(); run.reading_timer = await t.locator('text=Reading progress').count(); await t.screenshot({ path: 'shots/42-test-notes.png' });
     run.checkin_box = await t.locator('text=Today\'s attendance').count();
     await t.click('[role=tab]:has-text("Slides")'); await t.waitForSelector('img[alt^="Slide"]', { timeout: 20000 }); await t.waitForTimeout(1500); await t.screenshot({ path: 'shots/43-test-slides.png' }); run.slides = await t.locator('text=/\\d+ of \\d+/').first().innerText();
     await t.click('[role=tab]:has-text("Evaluate")'); await t.waitForTimeout(3000); run.evaluate_gate = (await t.locator('h2').first().innerText().catch(() => '')).slice(0, 80); await t.screenshot({ path: 'shots/44-test-evaluate.png' });
+    // one click certificate (11 Dec 2026)
+    await t.click('[role=tab]:has-text("Certificate")'); await t.waitForTimeout(3000);
+    const ex = t.locator('button:has-text("Rate us on Google and get my certificate")'); run.express_button = await ex.count();
+    if (run.express_button) { const pop = t.context().waitForEvent('page', { timeout: 8000 }).catch(() => null); await ex.click(); const pg = await pop; run.review_tab = pg ? pg.url().slice(0, 60) : 'no new tab'; if (pg) await pg.close(); await t.waitForTimeout(4000); }
+    run.certificate = (await t.locator('.tt-card').filter({ hasText: /certificate/i }).first().innerText().catch(() => '')).slice(0, 160);
+    await t.screenshot({ path: 'shots/47-test-certificate.png', fullPage: true });
+    const rv = await t.request.get('https://technapesa.co.ke/review', { maxRedirects: 0 }).catch(() => null); run.short_link = rv ? rv.status() + ' ' + (rv.headers()['location'] || '') : 'failed';
   } catch (e) { run.error = String(e).slice(0, 200); await t.screenshot({ path: 'shots/49-test-error.png' }); }
   tr.test_run = run;
   try {
