@@ -59,6 +59,19 @@ const { chromium } = require('playwright');
   console.log(JSON.stringify({ links, pdf9, grade9_subjects: g9, form4_subjects: f4, form4_pdf: pdf4, demo_blocked: demoBlocked, form_validation: validation, form_sent: process.env.SEND_TEST_ENQUIRY === '1' }));
   console.log(JSON.stringify({ offline_banner: off, lesson_opens_offline: lessonOffline, errors: errs.slice(0, 5) }));
   // Timsauti Training: read only. Data that needs a real participant is replaced by sample data in the browser only.
+  // KJSEA guidance (11 Dec 2026): fill the form like a parent and reach the free preview
+  try {
+    const k = await b.newPage({ viewport: { width: 390, height: 844 } }); const kj = {};
+    await k.goto('https://technapesa.co.ke/elimu/kjsea/'); await k.waitForSelector('text=What you get', { timeout: 20000 });
+    await k.click('button:has-text("Start")'); await k.fill('input >> nth=0', 'Robot Check Learner'); await k.click('button:has-text("Continue")');
+    const sel = k.locator('select'); const lv = ['ME1', 'ME2', 'EE1', 'EE2', 'ME1', 'ME2', 'EE2', 'AE1', 'ME2'];
+    for (let i = 0; i < 9; i++) await sel.nth(i).selectOption(lv[i]);
+    const ins = k.locator('input'); await ins.nth(0).fill('62'); await ins.nth(1).fill('48'); await ins.nth(2).fill('31');
+    await k.click('button:has-text("Continue")'); await k.click('button:has-text("Engineering")'); await k.click('button:has-text("Continue")'); await k.click('button:has-text("Continue")');
+    await k.click('button:has-text("See my free preview")'); await k.waitForURL(/\/elimu\/report\//, { timeout: 30000 }); await k.waitForSelector('text=Pathway indicators', { timeout: 20000 });
+    kj.ref = new URL(k.url()).searchParams.get('r'); kj.lock = await k.locator('.sg-lock').innerText().catch(() => ''); kj.pay = await k.locator('text=Unlock the full report').count();
+    await k.waitForTimeout(1000); await k.screenshot({ path: 'shots/50-kjsea-preview.png', fullPage: true }); console.log('KJSEA ' + JSON.stringify(kj)); await k.close();
+  } catch (e) { console.log('KJSEA FAILED ' + String(e).slice(0, 200)); }
   const T = 'https://technapesa.co.ke/training/'; const tr = {};
   await p.goto(T); await p.waitForSelector('text=Building People.', { timeout: 20000 }); await p.waitForSelector('a.th-prog', { timeout: 20000 }); tr.home_cards = await p.locator('a.th-prog').count(); await shot('30-training-home');
   await p.goto(T + 'programmes/'); await p.waitForSelector('a.tc-item', { timeout: 20000 }); tr.catalogue = await p.locator('a.tc-item').count(); await p.fill('input[type=search]', 'stress'); tr.search_stress = await p.locator('a.tc-item').count(); await shot('34-training-programmes');
