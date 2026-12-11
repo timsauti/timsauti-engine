@@ -59,6 +59,18 @@ const { chromium } = require('playwright');
   console.log(JSON.stringify({ links, pdf9, grade9_subjects: g9, form4_subjects: f4, form4_pdf: pdf4, demo_blocked: demoBlocked, form_validation: validation, form_sent: process.env.SEND_TEST_ENQUIRY === '1' }));
   console.log(JSON.stringify({ offline_banner: off, lesson_opens_offline: lessonOffline, errors: errs.slice(0, 5) }));
   // Timsauti Training: read only. Data that needs a real participant is replaced by sample data in the browser only.
+  // redesign (11 Dec 2026): phone layout has no sideways overflow and the menu opens
+  try {
+    const h = await b.newPage({ viewport: { width: 390, height: 844 } }); const hd = {};
+    await h.goto('https://technapesa.co.ke/elimu/'); await h.waitForSelector('text=Explore Learning', { timeout: 20000 }); await h.waitForTimeout(2500);
+    hd.overflow = await h.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+    await h.screenshot({ path: 'shots/53-home-phone.png', fullPage: true });
+    await h.click('.el-mbtn'); await h.waitForTimeout(500); hd.menuOpen = await h.locator('#el-menu.open').count(); hd.menuLinks = await h.locator('#el-menu a:visible').count();
+    await h.screenshot({ path: 'shots/54-menu-phone.png' });
+    const d = await b.newPage({ viewport: { width: 1366, height: 900 } }); await d.goto('https://technapesa.co.ke/elimu/'); await d.waitForSelector('text=Explore Learning', { timeout: 20000 }); await d.waitForTimeout(2500);
+    await d.screenshot({ path: 'shots/55-home-desktop.png', fullPage: true }); hd.levels = await d.locator('.eh-level').count();
+    console.log('HOMECHECK ' + JSON.stringify(hd)); await h.close(); await d.close();
+  } catch (e) { console.log('HOMECHECK FAILED ' + String(e).slice(0, 200)); }
   // KJSEA guidance (11 Dec 2026): fill the form like a parent and reach the free preview
   try {
     const k = await b.newPage({ viewport: { width: 390, height: 844 } }); const kj = {};
