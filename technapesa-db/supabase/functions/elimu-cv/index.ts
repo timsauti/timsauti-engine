@@ -22,7 +22,7 @@ async function gemini(system: string, user: string) {
 }
 const str = (x: unknown, n = 400) => String(x ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 const arr = (x: unknown) => (Array.isArray(x) ? x : []);
-const RULES = 'You are a careful professional CV writer in Kenya. Absolute rules: never invent or add any employer, job title, date, qualification, school, certification, achievement, number, skill or responsibility that is not in the user\'s own information. You may only reword, organise, correct grammar and choose stronger professional verbs for what the user wrote. If something is missing, leave it out. Plain British English, no dashes as punctuation, no emojis. Output only JSON.';
+const RULES = 'You are a careful professional CV writer in Kenya. Absolute rules: never invent or add any employer, job title, date, qualification, school, certification, achievement, number, skill or responsibility that is not in the user\'s own information. You may only reword, organise, correct grammar and choose stronger professional verbs for what the user wrote. If something is missing, leave it out. Do not add qualities or results the user did not state (such as accurately, efficiently, successfully, or any number). Write the profile summary without the person\'s name, in the implied first person usual on CVs (for example "Records clerk with two years of experience in"). Plain British English, no dashes as punctuation, no emojis. Output only JSON.';
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
