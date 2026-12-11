@@ -97,3 +97,10 @@ update public.training_sessions set max_slide = 5, programme_id = (select id fro
 set role anon;
 select pg_temp.expect((public.training_notes_for('test-today', '0700000002', 'device-aaaaaaaaaaaaaaaa') ->> 'full') = E'Intro\n# One\nA', 'notes open only up to the presented section');
 reset role;
+-- Express (one click) certificates
+reset role;
+update public.training_sessions set express = true where slug = 'test-today';
+set role anon;
+select pg_temp.expect((public.training_my_certificate('test-today', '0700000003', 'device-cccccccccccccccc')::jsonb ->> 'status') in ('express', 'not_registered', 'ready', 'wrong_device'), 'express mode answers');
+reset role;
+update public.training_sessions set express = false where slug = 'test-today';
