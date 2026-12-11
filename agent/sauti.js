@@ -433,7 +433,7 @@ async function articlePhoto(link, outlet, dir, gemini, story, sensitive, direct)
     if (w < 600 || ht < 300) { try { fs.unlinkSync(file); } catch (e) {} return null; }
     if (gemini) {
       let ok = false;
-      try { const v = await gemini({ system: 'You check photos for a Kenyan news Page. Output only JSON.', user: `Story: "${story}". This is ${direct ? 'a photo found on the web for this story' : 'the lead photo the news outlet published with this story'}. Approve it only if ALL of these are true: it is a real photograph (not a logo, a graphic made mostly of text, a map, chart, screenshot, or a video frame with a play button); it fits this story; it shows no dead, injured or bleeding people and no child shown in a degrading way (a patient being cared for, or a child in a positive story, is fine)${sensitive ? '; and because this is a crime, court, death or accusation story, it shows only public officials or public figures, police, a court building or a place, never a private suspect, victim or grieving relative' : ''}. Another outlet's logo or watermark must not appear on our poster: say where one sits ("top" for the top band or top corners, "bottom" for the bottom band or bottom corners, "middle" if it is across the centre, "none" if there is none). Return JSON: {"ok":true|false,"logo":"none|top|bottom|middle"}`, audio: { mime: 'image/jpeg', data: fs.readFileSync(file).toString('base64') } }); ok = v && v.ok === true;
+      try { const v = await gemini({ system: 'You check photos for a Kenyan news Page. Output only JSON.', user: `Story: "${story}". This is ${direct ? 'a photo found on the web for this story' : 'the lead photo the news outlet published with this story'}. Approve it only if ALL of these are true: it is a real photograph (not a logo, a graphic made mostly of text, a map, chart, screenshot, or a video frame with a play button); ${direct ? 'it shows this story\'s own people, place or event, OR a closely related real scene in Kenya or Africa (police officers for a police story, a busy road for a traffic story, a classroom for a school story, a market for a market story), with no different named person and nothing that contradicts the story' : 'it fits this story'}; it shows no dead, injured or bleeding people and no child shown in a degrading way (a patient being cared for, or a child in a positive story, is fine)${sensitive ? '; and because this is a crime, court, death or accusation story, it shows only public officials or public figures, police, a court building or a place, never a private suspect, victim or grieving relative' : ''}. Another outlet's logo or watermark must not appear on our poster: say where one sits ("top" for the top band or top corners, "bottom" for the bottom band or bottom corners, "middle" if it is across the centre, "none" if there is none). Return JSON: {"ok":true|false,"logo":"none|top|bottom|middle"}`, audio: { mime: 'image/jpeg', data: fs.readFileSync(file).toString('base64') } }); ok = v && v.ok === true;
         const where = String((v && v.logo) || 'none').toLowerCase();
         if (ok && where === 'middle') ok = false;   // a logo across the centre cannot be cut away
         if (ok && (where === 'top' || where === 'bottom')) {   // cut the band that carries the other outlet's logo
@@ -449,7 +449,7 @@ async function articlePhoto(link, outlet, dir, gemini, story, sensitive, direct)
 }
 
 // owner, 11 Dec 2026 ("get looking for photos that match every news ... never use those block colours before you do a deep search"):
-// a web image search for the story itself. Each query gives up to five large photos; each is downloaded, checked by the
+// a web image search for the story itself. Each query gives up to eight large photos; each is downloaded, checked by the
 // photo checker (real photo, fits the story, no other outlet's logo across it) and credited to the site it came from.
 async function webPhotos(queries, dir, gemini, story, avoid, sensitive) {
   avoid = avoid || []; webPhotos.last = [];
@@ -461,7 +461,7 @@ async function webPhotos(queries, dir, gemini, story, avoid, sensitive) {
       const seen = new Set(); let tried = 0;
       webPhotos.last.push(q + ': ' + hits.length + ' found');
       for (const x of hits) {
-        if (tried >= 5 || seen.has(x.img) || /\.(svg|gif)(\?|$)|logo|icon|clipart|vector|cartoon|illustration|shutterstock|alamy|gettyimages|istockphoto|dreamstime|123rf|depositphotos/i.test(x.img + ' ' + x.page)) continue;
+        if (tried >= 8 || seen.has(x.img) || /\.(svg|gif)(\?|$)|logo|icon|clipart|vector|cartoon|illustration|shutterstock|alamy|gettyimages|istockphoto|dreamstime|123rf|depositphotos/i.test(x.img + ' ' + x.page)) continue;
         seen.add(x.img); tried++;
         let outlet = ''; try { outlet = new URL(x.page).hostname.replace(/^www\./, ''); } catch (e) { continue; }
         const ph = await articlePhoto(x.page, outlet, dir, gemini, story, sensitive, x.img);

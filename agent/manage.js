@@ -353,7 +353,8 @@ const audit = (o) => fs.appendFileSync(path.join(ROOT, 'data', PAGE, 'audit.json
     const posts = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'sauti', 'posts.json'), 'utf8')); const out = [];
     for (const id of String(TARGET).split(',').map((x) => x.trim())) {
       const p = posts.find((x) => x.id === id); if (!p) continue;
-      const ph = await S.webPhotos([String(p.headline || '').replace(/[^A-Za-z0-9' ]/g, ' ')], path.join(ROOT, 'data', 'sauti'), R.gemini, p.headline, [], false).catch((e) => null);
+      let qs = [String(p.headline || '').replace(/[^A-Za-z0-9' ]/g, ' ')]; try { const t = await R.gemini({ system: 'You help a Kenyan news desk find a news photo on the web. Output only JSON.', user: `Story headline: "${p.headline}". Give three short web image search queries (3 to 6 words each) most likely to find a real news photograph of THIS story: the named people, the place, the institution or the event, with "Kenya" where it helps. Return {"q":["...","...","..."]}` }); if (t && Array.isArray(t.q)) qs = qs.concat(t.q.map(String)); } catch (e) {}
+      const ph = await S.webPhotos(qs, path.join(ROOT, 'data', 'sauti'), R.gemini, p.headline, [], false).catch((e) => null);
       let score = null; if (ph) { const q = JSON.parse(JSON.stringify(p)); q.owner = false; q.sauti = Object.assign({}, q.sauti, { photo: path.relative(ROOT, ph.file) }); score = await R.photoMatch(q).catch(() => null); }
       out.push({ id, headline: p.headline, found: ph ? path.relative(ROOT, ph.file) : null, credit: ph && ph.credit, score, tried: S.webPhotos.last });
     }
