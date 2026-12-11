@@ -41,8 +41,10 @@ CV TEXT:\n${text}`);
   const db = service();
   const { data: r } = await db.from('elimu_guidance_reports').select('ref,product,status,inputs,result').eq('ref', String(body.ref ?? '').toUpperCase()).maybeSingle();
   if (!r || !['cv_basic', 'cv_job'].includes(r.product)) return json({ error: 'Not found.' }, 404);
-  if (!['paid', 'free'].includes(r.status)) return json({ error: 'Payment has not been confirmed yet.' }, 402);
-  if (r.result && r.result.cv) return json({ result: r.result });
+  // owner, 11 Dec 2026: the documents are written before payment so the user sees a protected preview; the full text is
+  // only ever returned to the browser by elimu_report_get after payment, never by this function
+  const paid = ['paid', 'free'].includes(r.status);
+  if (r.result && r.result.cv) return json({ ok: true, result: paid ? r.result : null });
   const p = r.inputs?.profile ?? {}; const job = r.inputs?.job_ad ? String(r.inputs.job_ad) : '';
   const exp = arr(p.experience).slice(0, 12); const skills = arr(p.skills).map((s) => str(s, 80)).filter(Boolean).slice(0, 40);
   const v = await gemini(RULES, `${job ? `JOB ADVERTISEMENT:\n${job.slice(0, 8000)}\n\n` : ''}THE USER'S OWN INFORMATION (the only facts you may use):\n${JSON.stringify({ name: p.name, headline: p.headline, summary: p.summary, skills, experience: exp.map((e: any, i: number) => ({ i, title: e.title, org: e.org, points: arr(e.points) })), education: arr(p.education), certifications: arr(p.certifications), achievements: arr(p.achievements) }).slice(0, 20000)}
@@ -71,5 +73,5 @@ Write ${job ? 'a CV tailored to this job and a cover letter for it' : 'a polishe
   if (job) Object.assign(result, { position: str(v.position, 160), employer: str(v.employer, 160), cover_letter: arr(v.cover_letter).map((x) => str(x, 1200)).filter(Boolean).slice(0, 6),
     strengths: arr(v.strengths).map((x) => str(x, 240)).slice(0, 8), gaps: arr(v.gaps).map((x) => str(x, 240)).slice(0, 8) });
   await db.rpc('elimu_cv_save', { p_ref: r.ref, p_result: result });
-  return json({ result });
+  return json({ ok: true, result: paid ? result : null });
 });

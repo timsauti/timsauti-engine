@@ -92,6 +92,8 @@ const { chromium } = require('playwright');
       await c.click('button:has-text("Next")'); await c.click('button:has-text("Next")');
       await c.click('button:has-text("Continue to payment")'); await c.waitForURL(/\/elimu\/report\//, { timeout: 30000 });
       cv.ref = new URL(c.url()).searchParams.get('r');
+      await c.waitForSelector('.cv-guard', { timeout: 90000 }); await c.waitForTimeout(1500); cv.previewHidden = await c.locator('.cv-more').count(); cv.downloadsBeforePay = await c.locator('text=Download PDF').count();
+      await c.screenshot({ path: 'shots/52-cv-preview.png', fullPage: true });
       await c.click('text=I have a free code'); await c.fill('input[placeholder="Free code"]', code); await c.click('button:has-text("Use code")');
       await c.waitForSelector('#cv-doc', { timeout: 90000 }); await c.waitForTimeout(1500);
       cv.text = (await c.locator('#cv-doc').innerText()).slice(0, 900);
