@@ -33,3 +33,34 @@ select pg_temp.expect((public.elimu_free_unlock((select j ->> 'ref' from r2), 'f
 select pg_temp.fails($$select public.elimu_free_unlock((select j ->> 'ref' from r1), 'FREE1234')$$, 'a used free code cannot be reused');
 reset role;
 delete from public.elimu_guidance_reports; delete from public.elimu_free_codes;
+-- KCSE guidance
+select pg_temp.expect((public.elimu_price_list() -> 'kcse_report' ->> 'active')::boolean = false, 'KCSE report is off until verified programmes exist');
+update public.elimu_prices set active = true where product = 'kcse_report';
+insert into public.elimu_kcse_programmes (code, name, institution, level, cluster, field, min_mean, subject_req, cutoffs, cycle, source, obtained_on, verified_on, approved) values
+ ('T001', 'Test Bachelor of Engineering', 'Test University', 'Degree', 9, 'engineering', 'C+', '[{"subject":"Mathematics","min":"C+"},{"subject":"Physics","min":"C+"}]', '{"2025": 40.5}', '2025', 'test', current_date, current_date, true),
+ ('T002', 'Test Bachelor of Arts', 'Test University', 'Degree', 3, 'education', 'C+', '[{"subject":"English","min":"B"}]', '{"2025": 30.1}', '2025', 'test', current_date, current_date, true),
+ ('T003', 'Test Unapproved Diploma', 'Test College', 'Diploma', null, null, 'C-', '[]', '{}', '2025', 'test', current_date, current_date, false);
+set role anon;
+create temp table k1 as select public.elimu_kcse_start('{"name":"Test Candidate","year":2026,"grades":{"English":"B-","Kiswahili":"C+","Mathematics":"B","Biology":"C","Chemistry":"C+","Physics":"B-","Geography":"B","Business Studies":"C"},"cluster_points":{"9":"41.2"},"interests":["engineering"]}'::jsonb)::jsonb j;
+select pg_temp.expect((select j #>> '{result,mean_grade}' from k1) = 'B-', 'KCSE mean grade from the KNEC seven subjects (54 points = B-)');
+select pg_temp.expect((select (j #>> '{result,total_points}')::int from k1) = 54, 'total points use English, Kiswahili, Mathematics, two best sciences, best humanity, best other');
+select pg_temp.expect((select (j #>> '{result,counts,programmes}')::int from k1) = 1, 'only approved programmes whose subject requirements are met are listed');
+select pg_temp.expect((select j #>> '{result,programmes,0,compare}' from k1) = 'above', 'official cluster points above the last cut off are compared, not calculated');
+select pg_temp.fails($$select public.elimu_kcse_start('{"name":"A B","grades":{"English":"A","Kiswahili":"A"}}'::jsonb)$$, 'KCSE needs the compulsory subjects');
+select pg_temp.fails($$select public.elimu_kcse_start('{"name":"A B","grades":{"English":"A","Kiswahili":"A","Mathematics":"A","Biology":"A","Chemistry":"A","Physics":"A","Geography":"A"},"cluster_points":{"9":"60"}}'::jsonb)$$, 'cluster points above 48 are refused');
+reset role;
+delete from public.elimu_guidance_reports; delete from public.elimu_kcse_programmes;
+-- CV Maker
+set role anon;
+create temp table c1 as select public.elimu_cv_start('{"name":"Jane Test","experience":[{"title":"Clerk","org":"Test Ltd","points":["filed things"]}],"education":[],"skills":["Excel"]}'::jsonb)::jsonb j;
+select pg_temp.expect((select j ->> 'amount' from c1)::int = 50 and (select j ->> 'product' from c1) = 'cv_basic', 'a CV costs the cv_basic price');
+create temp table c2 as select public.elimu_cv_start('{"name":"Jane Test","experience":[],"education":[]}'::jsonb, repeat('We are hiring an accounts assistant with Excel skills. ', 3))::jsonb j;
+select pg_temp.expect((select j ->> 'amount' from c2)::int = 100, 'a new CV with a job application costs both prices');
+select pg_temp.fails($$select public.elimu_cv_save((select j ->> 'ref' from c1), '{"x":1}')$$, 'visitors cannot write CV documents');
+select pg_temp.fails($$select public.elimu_cv_start('{"name":"Jane"}'::jsonb, null, (select j ->> 'ref' from c1))$$, 'an unpaid CV cannot be reused');
+reset role;
+update public.elimu_guidance_reports set status = 'paid' where ref = (select j ->> 'ref' from c1);
+set role anon;
+select pg_temp.expect((public.elimu_cv_start('{}'::jsonb, repeat('We are hiring a clerk who is careful with records and filing. ', 3), (select j ->> 'ref' from c1))::jsonb ->> 'amount')::int = 50, 'a saved paid CV is reused for a new job at the add on price only');
+reset role;
+delete from public.elimu_guidance_reports;
