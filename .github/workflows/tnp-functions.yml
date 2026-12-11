@@ -52,6 +52,7 @@ jobs:
           npx -y supabase@2.122.0 functions deploy gift-verify --project-ref "$PROJECT_REF" --use-api
           npx -y supabase@2.122.0 functions deploy elimu-pay --project-ref "$PROJECT_REF" --use-api --no-verify-jwt
           npx -y supabase@2.122.0 functions deploy elimu-verify --project-ref "$PROJECT_REF" --use-api --no-verify-jwt
+          npx -y supabase@2.122.0 functions deploy elimu-cv --project-ref "$PROJECT_REF" --use-api --no-verify-jwt
           npx -y supabase@2.122.0 functions deploy staff-alert --project-ref "$PROJECT_REF" --use-api
           npx -y supabase@2.122.0 functions deploy budget-plan --project-ref "$PROJECT_REF" --use-api
           npx -y supabase@2.122.0 functions deploy paystack-webhook --project-ref "$PROJECT_REF" --use-api --no-verify-jwt
