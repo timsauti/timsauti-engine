@@ -106,6 +106,7 @@ const { chromium } = require('playwright');
       cv.ref = new URL(c.url()).searchParams.get('r');
       await c.waitForSelector('.cv-guard', { timeout: 120000 }).catch(async (e) => { cv.stuck = (await c.locator('.sg-card').first().innerText().catch(() => '')).slice(0, 300); await c.screenshot({ path: 'shots/59-cv-stuck.png', fullPage: true }); throw e; }); await c.waitForTimeout(1500); cv.previewHidden = await c.locator('.cv-more').count(); cv.downloadsBeforePay = await c.locator('text=Download PDF').count();
       await c.screenshot({ path: 'shots/52-cv-preview.png', fullPage: true });
+      cv.payBeforeDownload = await c.locator('text=I have a free code').count(); await c.click('button:has-text("Download my CV") >> nth=0'); await c.waitForTimeout(800);
       await c.click('text=I have a free code'); await c.fill('input[placeholder="Free code"]', code); await c.click('button:has-text("Use code")');
       await c.waitForSelector('#cv-doc', { timeout: 90000 }); await c.waitForTimeout(1500);
       cv.text = (await c.locator('#cv-doc').innerText()).slice(0, 900);

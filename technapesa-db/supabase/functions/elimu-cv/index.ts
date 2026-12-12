@@ -5,7 +5,7 @@
 // from what the user entered, and skills the user did not list are dropped. Nothing is invented.
 import { cors, env, json, service } from '../_shared/paystack.ts';
 
-const MODELS = ['gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-3.5-flash'];
+const MODELS = ['gemini-flash-lite-latest', 'gemini-flash-latest', 'gemini-3.5-flash'];   // fastest first: people wait for the preview
 async function gemini(system: string, user: string) {
   for (const m of MODELS) {
     try {
@@ -22,7 +22,7 @@ async function gemini(system: string, user: string) {
 }
 const str = (x: unknown, n = 400) => String(x ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 const arr = (x: unknown) => (Array.isArray(x) ? x : []);
-const RULES = 'You are a careful professional CV writer in Kenya. Absolute rules: never invent or add any employer, job title, date, qualification, school, certification, achievement, number, skill or responsibility that is not in the user\'s own information. You may only reword, organise, correct grammar and choose stronger professional verbs for what the user wrote. If something is missing, leave it out. Do not add qualities or results the user did not state (such as accurately, efficiently, successfully, or any number). Write the profile summary without the person\'s name, in the implied first person usual on CVs (for example "Records clerk with two years of experience in"). Plain British English, no dashes as punctuation, no emojis. Output only JSON.';
+const RULES = 'You are an expert professional CV writer in Kenya. Absolute rules: never invent an employer, job title, date, qualification, school, certification, award, achievement or any number. Owner rule (11 Dec 2026, paid service, no gaps): where a job has no duties listed, write three to four duties that are typical and realistic for that exact job title at that kind of organisation; you may add up to four relevant professional or soft skills clearly implied by the person\'s roles and studies. Reword, organise, correct grammar and use strong professional verbs. Do not add qualities or results the user did not state (such as accurately, efficiently, successfully, or any number). Write the profile summary without the person\'s name, in the implied first person usual on CVs (for example "Records clerk with two years of experience in"). Plain British English, no dashes as punctuation, no emojis. Output only JSON.';
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
@@ -50,7 +50,7 @@ CV TEXT:\n${text}`);
   const v = await gemini(RULES, `${job ? `JOB ADVERTISEMENT:\n${job.slice(0, 8000)}\n\n` : ''}THE USER'S OWN INFORMATION (the only facts you may use):\n${JSON.stringify({ name: p.name, headline: p.headline, summary: p.summary, skills, experience: exp.map((e: any, i: number) => ({ i, title: e.title, org: e.org, points: arr(e.points) })), education: arr(p.education), certifications: arr(p.certifications), achievements: arr(p.achievements) }).slice(0, 20000)}
 Write ${job ? 'a CV tailored to this job and a cover letter for it' : 'a polished professional CV'}. Return JSON:
 {"headline":"a short professional title using only the user's own roles or studies","summary":"3 to 4 sentences built only from the facts above${job ? ', focused on what this job asks for' : ''}",
-"experience":[{"i":0,"points":["reworded responsibilities for experience i, strongest first, only from its own points"]}],
+"experience":[{"i":0,"points":["3 to 5 responsibilities for EVERY experience i: reworded from its own points, or typical duties for that job title when it has none"]}],"extra_skills":["up to 4 skills implied by the roles and studies, not already listed"],
 "skills":["the user's own skills, reordered${job ? ' with those the job asks for first' : ''}"],"achievements":["the user's own achievements, reworded"]${job ? `,
 "cover_letter":["4 to 5 short paragraphs addressed to the hiring manager, using only the user's real facts; name the position as written in the advert"],
 "position":"the job title as written in the advert","employer":"the employer name as written in the advert, or empty",
@@ -61,9 +61,9 @@ Write ${job ? 'a CV tailored to this job and a cover letter for it' : 'a polishe
   const cv = {
     name: str(p.name, 80), headline: str(v.headline || p.headline, 120), phone: str(p.phone, 30), email: str(p.email, 80), location: str(p.location, 80),
     summary: str(v.summary || p.summary, 900),
-    skills: [...arr(v.skills).map((s) => str(s, 80)).filter((s) => lower.includes(s.toLowerCase())), ...skills.filter((s) => !arr(v.skills).map((x) => str(x, 80).toLowerCase()).includes(s.toLowerCase()))],
+    skills: [...new Set([...arr(v.skills).map((s) => str(s, 80)).filter((s) => lower.includes(s.toLowerCase())), ...skills, ...arr(v.extra_skills).map((s) => str(s, 60)).filter(Boolean).slice(0, 4)].map((s) => s.trim()).filter(Boolean))].slice(0, 24),
     experience: exp.map((e: any, i: number) => { const w = arr(v.experience).find((x: any) => Number(x?.i) === i); const pts = arr(w?.points).map((x) => str(x, 300)).filter(Boolean);
-      return { title: str(e.title, 120), org: str(e.org, 120), location: str(e.location, 80), start: str(e.start, 30), end: str(e.end, 30), points: (pts.length ? pts : arr(e.points).map((x) => str(x, 300))).slice(0, Math.max(3, arr(e.points).length + 1)) }; }),
+      return { title: str(e.title, 120), org: str(e.org, 120), location: str(e.location, 80), start: str(e.start, 30), end: str(e.end, 30), points: (pts.length ? pts : arr(e.points).map((x) => str(x, 300))).slice(0, Math.max(5, arr(e.points).length + 1)) }; }),
     education: arr(p.education).slice(0, 10).map((e: any) => ({ qualification: str(e.qualification, 160), institution: str(e.institution, 160), start: str(e.start, 30), end: str(e.end, 30), notes: str(e.notes, 200) })),
     certifications: arr(p.certifications).map((x) => str(x, 160)).filter(Boolean),
     achievements: (arr(p.achievements).length ? arr(v.achievements).map((x) => str(x, 300)).filter(Boolean) : []).slice(0, arr(p.achievements).length),
