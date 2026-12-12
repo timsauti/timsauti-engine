@@ -1,0 +1,41 @@
+name: Owner post queue
+# owner, 12 Dec: pushing owner-queue.txt (lines "page postid") publishes those prepared posts at once
+on:
+  push:
+    paths: ['owner-queue.txt']
+concurrency: { group: agent, cancel-in-progress: false }
+permissions: { contents: write }
+jobs:
+  manage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Open the private store
+        env:
+          VAULT_TOKEN: ${{ secrets.VAULT_TOKEN }}
+        run: |
+          git clone -q --depth 1 "https://x-access-token:${VAULT_TOKEN}@github.com/timsauti/timsauti-agent.git" vault
+          for p in data photos agent/assets/people agent/assets/cornerstone oppdesk/profile.json agent/makasa_style.txt; do rm -rf "$p"; ln -s "$PWD/vault/$p" "$p"; done
+          mkdir -p vault/data/logs
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund || npm install --no-audit --no-fund --ignore-scripts   # a failed ffmpeg download (GitHub 504) must not block owner requests
+      - name: Do it
+        run: |
+          while read -r PAGE TARGET; do [ -z "$PAGE" ] && continue; echo "== $PAGE $TARGET"; ACTION=post PAGE="$PAGE" TARGET="$TARGET" node agent/manage.js < /dev/null || true; sleep 5; done < owner-queue.txt > vault/data/logs/owner-queue.log 2>&1; cat vault/data/logs/owner-queue.log
+        env:
+          TIMSAUTI_PAGE_TOKEN: ${{ secrets.TIMSAUTI_PAGE_TOKEN }}
+          MAKASA_PAGE_TOKEN: ${{ secrets.MAKASA_PAGE_TOKEN }}
+          SAUTI_PAGE_TOKEN: ${{ secrets.SAUTI_PAGE_TOKEN }}
+          FB_USER_TOKEN: ${{ secrets.FB_USER_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_OWNER_ID: ${{ secrets.TELEGRAM_OWNER_ID }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      - name: Save records
+        if: always()
+        run: |
+          cd vault
+          git config user.name "timsauti-agent"; git config user.email "agent@users.noreply.github.com"
+          git add -A data photos agent/assets/people agent/assets/cornerstone oppdesk/profile.json agent/makasa_style.txt; git diff --cached --quiet && exit 0; git commit -q -m "Owner queue"
+          for i in 1 2 3 4; do git pull -q --rebase -X theirs && git push -q && exit 0; git rebase --abort 2>/dev/null || true; sleep $((i*5)); done; exit 1
