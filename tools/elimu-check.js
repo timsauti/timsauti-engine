@@ -71,6 +71,18 @@ const { chromium } = require('playwright');
     await d.screenshot({ path: 'shots/55-home-desktop.png', fullPage: true }); hd.levels = await d.locator('.eh-level').count();
     console.log('HOMECHECK ' + JSON.stringify(hd)); await h.close(); await d.close();
   } catch (e) { console.log('HOMECHECK FAILED ' + String(e).slice(0, 200)); }
+  // Separate accounts (12 Dec 2026): Sauti ya Elimu sign up must carry no TECH na PESA branding
+  try {
+    const u = await b.newPage({ viewport: { width: 390, height: 844 } }); const ac = {};
+    await u.goto('https://sautiyaelimu.co.ke/signup/?next=/elimu/%3Fv%3Dparent'); await u.waitForSelector('text=Create account', { timeout: 20000 });
+    ac.url = u.url(); const t = await u.innerText('body');
+    ac.tnp_brand = /TECH na PESA|Tech&Pesa/i.test(t) || await u.locator('img[src*="brand/logo"]').count() > 0; ac.mpesa_field = await u.locator('#phone').count() > 0;
+    ac.terms_link = await u.getAttribute('a:has-text("terms of use")', 'href');
+    await u.screenshot({ path: 'shots/48-elimu-signup.png', fullPage: true });
+    await u.goto('https://technapesa.co.ke/elimu/?v=parent'); await u.waitForTimeout(3000); ac.old_link_goes_to = u.url();
+    await u.goto('https://technapesa.co.ke/signup/'); await u.waitForSelector('text=Create account', { timeout: 20000 }); ac.tnp_signup_still_tnp = /TECH na PESA/.test(await u.innerText('body'));
+    console.log('ACCOUNTS ' + JSON.stringify(ac)); await u.close();
+  } catch (e) { console.log('ACCOUNTS FAILED ' + String(e).slice(0, 200)); }
   // KJSEA guidance (12 Dec 2026): upload a sample slip like a parent, check it is read, reach the free preview
   try {
     const k = await b.newPage({ viewport: { width: 390, height: 844 } }); const kj = {};
