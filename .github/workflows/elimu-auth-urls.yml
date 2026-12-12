@@ -16,5 +16,5 @@ jobs:
             case ",$new," in *",$u,"*) ;; *) new="${new:+$new,}$u";; esac
           done
           if [ "$new" != "$cur" ]; then curl -sf -X PATCH -H "Authorization: Bearer $T" -H 'content-type: application/json' "$A" -d "$(jq -n --arg v "$new" '{uri_allow_list:$v}')" >/dev/null && echo "updated"; fi
-          curl -sf -H "Authorization: Bearer $T" "$A" | jq -r 'to_entries[]|select(.key|test("^mailer_(subjects|templates)_(confirmation|recovery)"))|"\(.key): \(.value|tostring|.[0:90]) | brand_mentions=\(.value|tostring|[scan("TECH na PESA|Tech&Pesa|technapesa")]|length)"'
+          curl -sf -H "Authorization: Bearer $T" "$A" | jq -r 'to_entries[]|select(.key|test("^mailer_(subjects|templates)_(confirmation|recovery)"))|"\(.key): \(.value|tostring|gsub("\n";" ")|.[0:300]) | brand_mentions=\(.value|tostring|[scan("TECH na PESA|Tech&Pesa|technapesa")]|length)"'
           echo "after: $(curl -sf -H "Authorization: Bearer $T" "$A" | jq -r .uri_allow_list)"
