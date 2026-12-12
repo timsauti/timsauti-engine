@@ -85,6 +85,11 @@ const audit = (o) => fs.appendFileSync(path.join(ROOT, 'data', PAGE, 'audit.json
     if (!r.ok || !(j.post_id || j.id)) { p.status = 'FAILED'; p.error = mask(JSON.stringify(j)).slice(0, 300); console.log('Failed: ' + p.error); fs.writeFileSync(file, JSON.stringify(posts, null, 1)); process.exit(1); }
     p.status = 'PUBLISHED'; p.publishedAt = at > Date.now() + 15 * 60000 ? new Date(at).toISOString() : new Date().toISOString(); if (at > Date.now()) p.bookedOnFacebook = true; p.fb = { postId: j.post_id || null, photoId: j.id || null }; p.permalink = j.id ? 'https://www.facebook.com/photo/?fbid=' + j.id : (j.post_id ? 'https://www.facebook.com/' + j.post_id.replace('_', '/posts/') : null);   // owner, 17 Nov: page_post ids did not open on his phone; photo links do
       p.permalink = (await officialLink(p.fb.postId)) || p.permalink;   // owner, 17 Nov: Facebook's own link opens on his phone
+    if (p.linkComment && !(at > Date.now() + 15 * 60000)) {   // owner, 12 Dec: the website link goes in the first comment, never in the post
+      const target = p.fb.postId || p.fb.photoId; const rc = await fetch(`https://graph.facebook.com/${GV}/${target}/comments`, { method: 'POST', headers: auth, body: new URLSearchParams({ message: p.linkComment }), signal: AbortSignal.timeout(60000) });
+      const jc = await rc.json().catch(() => ({})); p.firstComment = rc.ok && jc.id ? { id: jc.id, at: new Date().toISOString(), text: p.linkComment } : { error: mask(JSON.stringify(jc)).slice(0, 200) };
+      console.log('First comment: ' + (jc.id ? 'ok' : 'failed ' + p.firstComment.error));
+    }
     fs.writeFileSync(file, JSON.stringify(posts, null, 1)); audit({ event: 'published_by_owner_request', id: p.id, fb: p.fb });
     console.log('Published: ' + p.permalink);
   } else if (ACTION === 'permalink') {
