@@ -83,7 +83,8 @@ const { chromium } = require('playwright');
     kj.name = await k.inputValue('.sg-card input').catch(() => ''); kj.levels = await k.$$eval('.sg-grid select', (x) => x.map((s) => s.value));
     kj.pathways = await k.$$eval('.sg-grid.three input', (x) => x.map((i) => i.value));
     await k.screenshot({ path: 'shots/49b-kjsea-read.png', fullPage: true });
-    if (kj.read_ok) { await k.click('text=Continue'); await k.click('text=Show my guidance'); await k.waitForURL(/report/, { timeout: 30000 }); await k.waitForTimeout(4000);
+    console.log('KJSEA READ ' + JSON.stringify(kj));
+    if (kj.read_ok) { await k.click('text=Continue', { timeout: 8000 }); await k.click('text=Show my guidance'); await k.waitForURL(/report/, { timeout: 30000 }); await k.waitForTimeout(4000);
       const t = await k.innerText('body'); kj.preview_guarded = await k.isVisible('.sg-guard'); kj.price_shown_at_lock = /KSh/.test(t); }
     await k.screenshot({ path: 'shots/50-kjsea-preview.png', fullPage: true }); console.log('KJSEA ' + JSON.stringify(kj)); await k.close();
   } catch (e) { console.log('KJSEA FAILED ' + String(e).slice(0, 200)); }
