@@ -71,18 +71,21 @@ const { chromium } = require('playwright');
     await d.screenshot({ path: 'shots/55-home-desktop.png', fullPage: true }); hd.levels = await d.locator('.eh-level').count();
     console.log('HOMECHECK ' + JSON.stringify(hd)); await h.close(); await d.close();
   } catch (e) { console.log('HOMECHECK FAILED ' + String(e).slice(0, 200)); }
-  // KJSEA guidance (11 Dec 2026): fill the form like a parent and reach the free preview
+  // KJSEA guidance (12 Dec 2026): upload a sample slip like a parent, check it is read, reach the free preview
   try {
     const k = await b.newPage({ viewport: { width: 390, height: 844 } }); const kj = {};
-    await k.goto('https://technapesa.co.ke/elimu/kjsea/'); await k.waitForSelector('text=What you get', { timeout: 20000 });
-    await k.click('button:has-text("Start")'); await k.fill('input >> nth=0', 'Robot Check Learner'); await k.click('button:has-text("Continue")');
-    const sel = k.locator('select'); const lv = ['ME1', 'ME2', 'EE1', 'EE2', 'ME1', 'ME2', 'EE2', 'AE1', 'ME2'];
-    for (let i = 0; i < 9; i++) await sel.nth(i).selectOption(lv[i]);
-    const ins = k.locator('input'); await ins.nth(0).fill('62'); await ins.nth(1).fill('48'); await ins.nth(2).fill('31');
-    await k.click('button:has-text("Continue")'); await k.click('button:has-text("Engineering")'); await k.click('button:has-text("Continue")'); await k.click('button:has-text("Continue")');
-    await k.click('button:has-text("See my free preview")'); await k.waitForURL(/\/elimu\/report\//, { timeout: 30000 }); await k.waitForSelector('text=Pathway indicators', { timeout: 20000 });
-    kj.ref = new URL(k.url()).searchParams.get('r'); kj.lock = await k.locator('.sg-lock').innerText().catch(() => ''); kj.pay = await k.locator('text=Unlock the full report').count();
-    await k.waitForTimeout(1000); await k.screenshot({ path: 'shots/50-kjsea-preview.png', fullPage: true }); console.log('KJSEA ' + JSON.stringify(kj)); await k.close();
+    await k.goto('https://technapesa.co.ke/elimu/kjsea/'); await k.waitForSelector('text=Upload the results slip', { timeout: 20000 });
+    kj.money_on_first_screen = /KSh/.test(await k.innerText('main, body'));
+    await k.screenshot({ path: 'shots/49-kjsea-upload.png', fullPage: true });
+    await k.setInputFiles('.sg-drop input', require('path').join(__dirname, 'sample-slip.jpg'));
+    await k.waitForSelector('text=Check the results we read', { timeout: 60000 }).catch(() => {});
+    kj.read_ok = await k.isVisible('text=Check the results we read'); kj.err = await k.locator('.sg-err').allInnerTexts().catch(() => []);
+    kj.name = await k.inputValue('.sg-card input').catch(() => ''); kj.levels = await k.$$eval('.sg-grid select', (x) => x.map((s) => s.value));
+    kj.pathways = await k.$$eval('.sg-grid.three input', (x) => x.map((i) => i.value));
+    await k.screenshot({ path: 'shots/49b-kjsea-read.png', fullPage: true });
+    if (kj.read_ok) { await k.click('text=Continue'); await k.click('text=Show my guidance'); await k.waitForURL(/report/, { timeout: 30000 }); await k.waitForTimeout(4000);
+      const t = await k.innerText('body'); kj.preview_guarded = await k.isVisible('.sg-guard'); kj.price_shown_at_lock = /KSh/.test(t); }
+    await k.screenshot({ path: 'shots/50-kjsea-preview.png', fullPage: true }); console.log('KJSEA ' + JSON.stringify(kj)); await k.close();
   } catch (e) { console.log('KJSEA FAILED ' + String(e).slice(0, 200)); }
   // CV Maker end to end (11 Dec 2026): a one time free code made privately for this check, then removed
   if (process.env.SUPABASE_ACCESS_TOKEN) {
