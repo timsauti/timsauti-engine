@@ -1,0 +1,19 @@
+name: elimu-auth-urls
+# Lets sign up, Google sign in and password reset links return to sautiyaelimu.co.ke (owner, 12 Dec 2026). Prints only the allowed URLs.
+on: workflow_dispatch
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - env: { T: '${{ secrets.SUPABASE_ACCESS_TOKEN }}', REF: kbaetbnzurntvhcqzihc }
+        run: |
+          A="https://api.supabase.com/v1/projects/$REF/config/auth"
+          cur=$(curl -sf -H "Authorization: Bearer $T" "$A" | jq -r '.uri_allow_list // ""')
+          echo "site_url: $(curl -sf -H "Authorization: Bearer $T" "$A" | jq -r .site_url)"
+          echo "before: $cur"
+          new="$cur"
+          for u in "https://sautiyaelimu.co.ke/**" "https://www.sautiyaelimu.co.ke/**"; do
+            case ",$new," in *",$u,"*) ;; *) new="${new:+$new,}$u";; esac
+          done
+          if [ "$new" != "$cur" ]; then curl -sf -X PATCH -H "Authorization: Bearer $T" -H 'content-type: application/json' "$A" -d "$(jq -n --arg v "$new" '{uri_allow_list:$v}')" >/dev/null && echo "updated"; fi
+          echo "after: $(curl -sf -H "Authorization: Bearer $T" "$A" | jq -r .uri_allow_list)"
