@@ -20,7 +20,7 @@ Levels must be one of EE1 EE2 ME1 ME2 AE1 AE2 BE1 BE2, or empty if not printed. 
   for (const m of MODELS) {
     try {
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {
-        method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': env('GEMINI_API_KEY') },
+        method: 'POST', signal: AbortSignal.timeout(35000), headers: { 'content-type': 'application/json', 'x-goog-api-key': env('GEMINI_API_KEY') },
         body: JSON.stringify({ contents: [{ role: 'user', parts: [{ inline_data: { mime_type: type, data: b64 } }, { text: prompt }] }], generationConfig: { temperature: 0, responseMimeType: 'application/json' } }),
       });
       if (!r.ok) continue;

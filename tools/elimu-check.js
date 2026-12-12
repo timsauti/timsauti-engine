@@ -90,7 +90,7 @@ const { chromium } = require('playwright');
     kj.money_on_first_screen = /KSh/.test(await k.innerText('main, body'));
     await k.screenshot({ path: 'shots/49-kjsea-upload.png', fullPage: true });
     await k.setInputFiles('.sg-drop input', require('path').join(__dirname, 'sample-slip.jpg'));
-    await k.waitForSelector('text=Check the results we read', { timeout: 60000 }).catch(() => {});
+    await k.waitForSelector('text=Check the results we read', { timeout: 110000 }).catch(() => {});
     kj.read_ok = await k.isVisible('text=Check the results we read'); kj.err = await k.locator('.sg-err').allInnerTexts().catch(() => []);
     kj.name = await k.inputValue('.sg-card input').catch(() => ''); kj.levels = await k.$$eval('.sg-grid select', (x) => x.map((s) => s.value));
     kj.pathways = await k.$$eval('.sg-grid.three input', (x) => x.map((i) => i.value));
