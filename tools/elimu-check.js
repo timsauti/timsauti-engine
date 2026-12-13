@@ -74,12 +74,12 @@ const { chromium } = require('playwright');
   // Notes need an account; lessons show stars (13 Dec 2026)
   try {
     const g = await b.newPage({ viewport: { width: 390, height: 844 } }); const nt = {};
-    await g.goto('https://sautiyaelimu.co.ke/elimu/?v=learn'); await g.waitForTimeout(4000);
+    await g.goto('https://sautiyaelimu.co.ke/elimu/?v=learn&g=Grade%207'); await g.waitForTimeout(5000);
     const sub = await g.$('a[href*="v=subject"]'); if (sub) { await sub.click(); await g.waitForTimeout(4000); }
     const card = g.locator('text=/Download the full/').first(); nt.booklet_card = await card.count();
     if (nt.booklet_card) { nt.card_text = (await g.locator('a.el-card').first().innerText()).replace(/\s+/g, ' ').slice(0, 160); await card.click(); await g.waitForURL(/signup/, { timeout: 15000 }).catch(() => {}); nt.guest_sent_to = g.url(); }
     const old = await g.goto('https://sautiyaelimu.co.ke/elimu/notes/grade-7-english.pdf'); nt.old_pdf_link_lands = g.url(); nt.old_pdf_type = old ? (old.headers()['content-type'] || '') : '';
-    await g.goto('https://sautiyaelimu.co.ke/elimu/?v=learn'); await g.waitForTimeout(3000);
+    await g.goto('https://sautiyaelimu.co.ke/elimu/?v=learn&g=Grade%207'); await g.waitForTimeout(5000);
     const s2 = await g.$('a[href*="v=subject"]'); if (s2) { await s2.click(); await g.waitForTimeout(3000); }
     const les = await g.$('a[href*="v=lesson"]'); if (les) { await les.click(); await g.waitForTimeout(4000); nt.stars = await g.locator('button[aria-label$="stars"], button[aria-label="1 star"]').count(); }
     await g.screenshot({ path: 'shots/47-lesson-stars.png', fullPage: false });
