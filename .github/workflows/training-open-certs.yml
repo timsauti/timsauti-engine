@@ -1,0 +1,18 @@
+name: training-open-certs
+# Owner, 13 Dec 2026: open every certificate for the Customer Care training now. Prints counts only.
+on: workflow_dispatch
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - env: { T: '${{ secrets.SUPABASE_ACCESS_TOKEN }}', REF: kbaetbnzurntvhcqzihc }
+        run: |
+          q(){ curl -sf -X POST "https://api.supabase.com/v1/projects/$REF/database/query" -H "Authorization: Bearer $T" -H 'content-type: application/json' -d "$(jq -n --arg s "$1" '{query:$s}')"; }
+          echo "sessions:"; q "select s.slug, s.title, s.starts_on, s.express, (select count(*) from training_participants p where p.session_id=s.id) participants, (select count(*) from training_certificates c join training_participants p on p.id=c.participant_id where p.session_id=s.id and c.approved) certs from training_sessions s where s.title ilike '%customer%' or s.starts_on >= current_date - 3 order by s.starts_on desc" | jq -c '.[]'
+          q "alter table training_sessions add column if not exists certs_open boolean not null default false;
+             update training_sessions set express = true, certs_open = true, min_read_minutes = 0 where title ilike '%customer%' and starts_on >= current_date - 7;
+             insert into training_certificates (participant_id, code, approved, approved_at)
+               select p.id, upper(substr(md5(gen_random_uuid()::text),1,4)||'-'||substr(md5(gen_random_uuid()::text),1,4)), true, now()
+               from training_participants p join training_sessions s on s.id = p.session_id where s.certs_open
+             on conflict (participant_id) do update set approved = true, approved_at = coalesce(training_certificates.approved_at, now()) where training_certificates.revoked_at is null;" >/dev/null && echo opened
+          echo "after:"; q "select s.slug, s.express, s.certs_open, (select count(*) from training_participants p where p.session_id=s.id) participants, (select count(*) from training_certificates c join training_participants p on p.id=c.participant_id where p.session_id=s.id and c.approved and c.revoked_at is null) certs_ready from training_sessions s where s.certs_open" | jq -c '.[]'
