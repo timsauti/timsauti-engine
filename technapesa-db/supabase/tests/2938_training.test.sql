@@ -19,7 +19,7 @@ set role anon;
 select pg_temp.expect((public.training_session_public('test-today') ->> 'window_open') = 'true', 'window open on day one');
 select pg_temp.fails($$select public.training_register('test-old', 'Late Person', '0700000009', 'device-aaaaaaaaaaaaaaaa')$$, 'registration closed after 72 hours');
 select pg_temp.fails($$select public.training_register('test-later', 'Early Person', '0700000009', 'device-aaaaaaaaaaaaaaaa')$$, 'registration closed before day one');
-select pg_temp.fails($$select public.training_register('test-today', 'No Device', '0700000009', '')$$, 'device id required');
+select pg_temp.expect((public.training_register('test-today', 'No Device', '0700000009', '') ->> 'ok') = 'true', 'registers even without a device id (old phones, private windows)');
 select pg_temp.expect((public.training_register('test-today', 'Test Person', '0700 000 001', 'device-aaaaaaaaaaaaaaaa') ->> 'already') = 'false', 'can register');
 select pg_temp.expect((public.training_register('test-today', 'Test Person', '254700000001', 'device-aaaaaaaaaaaaaaaa') ->> 'already') = 'true', 'duplicate registration detected');
 select public.training_register('test-today', 'Second Person', '0700000002', 'device-aaaaaaaaaaaaaaaa');
