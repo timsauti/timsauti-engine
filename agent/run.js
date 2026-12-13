@@ -155,6 +155,31 @@ function leastUsed(dir, posts, prefix, ok) {
   const cnt = {}; for (const p of posts) { const id = p.image && p.image.photoId; if (id && id.startsWith(prefix)) cnt[id.slice(prefix.length)] = (cnt[id.slice(prefix.length)] || 0) + 1; }
   const least = Math.min(...files.map((f) => cnt[f] || 0)); return pick(files.filter((f) => (cnt[f] || 0) === least));
 }
+// owner, 13 Dec 2026 ("you could not get Vincent's photo while they are in their millions on the internet?"):
+// the person the headline is about gets their own photo. The bank first, then recent news reports; a topic photo only when both fail.
+async function leadPhoto(post) {
+  const s = post.sauti || {}; const ppl = Array.isArray(s.people) ? s.people.filter(Boolean) : [];
+  if (s.photo || s.designed || !ppl.length) return;
+  const card = String(s.card || post.headline || '').toLowerCase();
+  const score = (n) => String(n).split(/\s+/).filter((w) => w.length > 2 && card.includes(w.toLowerCase())).length;
+  const ranked = ppl.map((n) => [n, score(n)]).filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1]);
+  if (!ranked.length) return;
+  const dir = dataDir('sauti');
+  try {
+    if (ranked.length >= 2 && ranked[1][1] === ranked[0][1]) {   // the headline names two people equally: both side by side
+      const pp = SAUTI.pairBank(ranked.map((x) => x[0]), dir) || await SAUTI.pairPhoto(ranked.map((x) => x[0]), dir, gemini);
+      if (pp) { s.photo = path.relative(ROOT, pp.file); s.credit = pp.credit || ''; s.wide = pp.wide || null; post.sauti = s; return; }
+    }
+    const lead = ranked[0][0];
+    let b = SAUTI.bankPhoto(lead, dir);
+    // the bank can match on a surname alone (Vincent Musyoka would get Kalonzo Musyoka): keep it only when the file carries two of the person's names
+    const toks = lead.toLowerCase().split(/\s+/).filter((w) => w.length > 2);
+    if (b && toks.filter((t) => path.basename(b.file).toLowerCase().includes(t)).length < Math.min(2, toks.length)) b = null;
+    if (!b) b = await SAUTI.leaderFromNews(lead, gemini);
+    if (b) { s.photo = path.relative(ROOT, b.file); s.credit = b.credit || ''; s.wide = b.wide || null; s.photoFits = true; post.sauti = s; audit('sauti', { event: 'lead_photo', id: post.id, person: lead }); }
+    else audit('sauti', { event: 'lead_photo_none', id: post.id, person: lead });
+  } catch (e) { audit('sauti', { event: 'lead_photo_error', id: post.id, error: String(e.message).slice(0, 120) }); }
+}
 function design(page, post, posts) {
   const out = path.join(dataDir(page.key), 'images'); fs.mkdirSync(out, { recursive: true });
   if (post.english) {   // English Corner: a clean white card by design (owner, 14 Nov), the one Sauti graphic without a photo
@@ -399,6 +424,7 @@ async function sautiNewsNow(page, posts, notes) {
     const post = { id: 'p_' + Date.now().toString(36) + crypto.randomBytes(2).toString('hex'), page: 'sauti', category: 'N', topic: (item.title || item.text || '').slice(0, 120), headline: clean(item.card || '').slice(0, 160),
       cardText: '', reference: '', caption: clean(item.caption || ''), hashtags: [], scheduledAt: iso(when), createdAt: iso(Date.now()), status: 'PUBLISHING', fromNews: item.key, heat: item.heat || undefined, auto: true, source: item.sourceLink, previewed: true,
       sauti: { label: item.label, card: item.card, sub: '', people: item.people || undefined, photo: item.photo || null, credit: item.photoCredit || '', wide: item.photoWide || null } };
+    await leadPhoto(post);   // owner, 13 Dec: a story about a named person carries THAT person's photo, found in the news when the bank has none
     post.image = design(page, post, posts); posts.push(post); save(page.key, posts);
     const qc = await finalCheck(page, post);
     if (!qc.pass && post.sauti && post.sauti.photo && /photo|picture|image|logo|watermark/i.test((qc.problems || []).join(' '))) {   // a wrong photo: try once more as a clean text poster
