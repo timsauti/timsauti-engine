@@ -1,0 +1,19 @@
+name: elimu-notes-upload
+# Puts the Sauti ya Elimu notes booklets in a private store; only account holders get a short lived download link (owner, 13 Dec 2026).
+on: workflow_dispatch
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - env: { T: '${{ secrets.SUPABASE_ACCESS_TOKEN }}', VAULT_TOKEN: '${{ secrets.VAULT_TOKEN }}', REF: kbaetbnzurntvhcqzihc }
+        run: |
+          git clone -q --depth 1 "https://x-access-token:${VAULT_TOKEN}@github.com/timsauti/timsauti-agent.git" vault
+          K=$(curl -sf -H "Authorization: Bearer $T" "https://api.supabase.com/v1/projects/$REF/api-keys?reveal=true" | jq -r '.[]|select(.name=="service_role")|.api_key')
+          echo "::add-mask::$K"; [ -n "$K" ] || { echo "no service key"; exit 1; }
+          S="https://$REF.supabase.co/storage/v1"
+          curl -s -X POST "$S/bucket" -H "Authorization: Bearer $K" -H "apikey: $K" -H 'content-type: application/json' -d '{"id":"elimu-notes","name":"elimu-notes","public":false}' | jq -c '{message,error}' || true
+          ok=0; for f in vault/data/elimu/notes-pdf/*.pdf; do n=$(basename "$f")
+            c=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$S/object/elimu-notes/$n" -H "Authorization: Bearer $K" -H "apikey: $K" -H 'content-type: application/pdf' -H 'x-upsert: true' --data-binary @"$f")
+            [ "$c" = 200 ] && ok=$((ok+1)) || echo "FAILED $n $c"; done
+          echo "uploaded $ok of $(ls vault/data/elimu/notes-pdf/*.pdf | wc -l)"
+          curl -s "$S/bucket/elimu-notes" -H "Authorization: Bearer $K" -H "apikey: $K" | jq -c '{id,public}'
