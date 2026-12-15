@@ -71,6 +71,28 @@ const { chromium } = require('playwright');
     await d.screenshot({ path: 'shots/55-home-desktop.png', fullPage: true }); hd.levels = await d.locator('.eh-level').count();
     console.log('HOMECHECK ' + JSON.stringify(hd)); await h.close(); await d.close();
   } catch (e) { console.log('HOMECHECK FAILED ' + String(e).slice(0, 200)); }
+  // Challenges and leaderboards (15 Dec 2026): a guest plays the Grade 8 Daily Challenge on a phone
+  try {
+    const c = await b.newPage({ viewport: { width: 390, height: 844 } }); const ch = {};
+    await c.goto('https://sautiyaelimu.co.ke/elimu/'); await c.waitForTimeout(4000);
+    ch.headline = await c.locator('h1').first().innerText().catch(() => ''); ch.home_band = await c.locator('text=Seven questions. Five minutes.').count();
+    await c.goto('https://sautiyaelimu.co.ke/elimu/?v=challenges&g=Grade%208'); await c.waitForSelector('text=SAUTI YA ELIMU DAILY CHALLENGE', { timeout: 25000 });
+    ch.cards = await c.locator('.el-card').count(); await c.screenshot({ path: 'shots/46-challenges.png', fullPage: true });
+    await c.click("text=Play today's challenge"); await c.waitForSelector('text=Question 1 of', { timeout: 20000 });
+    ch.answer_in_page = /"answer"|explanation/.test(await c.content());
+    const n = await c.locator('[aria-label^="Go to question"]').count(); ch.questions = n;
+    for (let k = 0; k < n; k++) { await c.locator('[role="radio"]').first().click(); if (k < n - 1) await c.click('button:has-text("Next")'); }
+    await c.screenshot({ path: 'shots/46b-play.png', fullPage: false });
+    await c.click('text=Submit my answers'); await c.waitForSelector('text=Answers and explanations', { timeout: 20000 });
+    ch.result = (await c.locator('.el-card').first().innerText()).replace(/\s+/g, ' ').slice(0, 120);
+    ch.review_items = await c.locator('text=/^Question [0-9]+: /').count();
+    await c.screenshot({ path: 'shots/46c-result.png', fullPage: true });
+    await c.click('text=See the leaderboard'); await c.waitForSelector('text=SAUTI YA ELIMU LEADERBOARD', { timeout: 20000 });
+    ch.board = (await c.locator('h1').first().innerText()) + ' | ' + (await c.locator('text=/LIVE|FINAL/').first().innerText().catch(() => ''));
+    await c.screenshot({ path: 'shots/46d-board.png', fullPage: true });
+    await c.goto('https://sautiyaelimu.co.ke/elimu/?v=champions&g=Grade%208'); await c.waitForSelector('text=Overall Quiz Champions', { timeout: 20000 }); ch.champions = true;
+    console.log('CHALLENGE ' + JSON.stringify(ch)); await c.close();
+  } catch (e) { console.log('CHALLENGE FAILED ' + String(e).slice(0, 300)); }
   // Notes need an account; lessons show stars (13 Dec 2026)
   try {
     const g = await b.newPage({ viewport: { width: 390, height: 844 } }); const nt = {};
