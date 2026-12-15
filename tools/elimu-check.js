@@ -81,7 +81,7 @@ const { chromium } = require('playwright');
     await c.click("text=Play today's challenge"); await c.waitForSelector('text=Question 1 of', { timeout: 20000 });
     ch.answer_in_page = /"answer"|explanation/.test(await c.content());
     const n = await c.locator('[aria-label^="Go to question"]').count(); ch.questions = n;
-    for (let k = 0; k < n; k++) { await c.locator('[role="radio"]').first().click(); if (k < n - 1) await c.click('button:has-text("Next")'); }
+    for (let k = 0; k < n; k++) { await c.locator('[role="radio"]').first().click(); if (k < n - 1) await c.getByRole('button', { name: 'Next', exact: true }).click(); }
     await c.screenshot({ path: 'shots/46b-play.png', fullPage: false });
     await c.click('text=Submit my answers'); await c.waitForSelector('text=Answers and explanations', { timeout: 20000 });
     ch.result = (await c.locator('.el-card').first().innerText()).replace(/\s+/g, ' ').slice(0, 120);
