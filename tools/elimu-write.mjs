@@ -25,6 +25,7 @@ async function gemini(prompt, { models = WRITE_MODELS, json = true, search = fal
         if (search) body.tools = [{ google_search: {} }];
         const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: 'POST', signal: AbortSignal.timeout(180000),
           headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(body) });
+        if (!r.ok) log('model', m, 'key', (keyAt + k) % KEYS.length, 'status', r.status, (await r.clone().text()).slice(0, 160).replace(/\s+/g, ' '));
         if (r.status === 429) { dead.add(m + key); continue; }
         if (r.status === 404 || r.status === 400) { dead.add(m + key); continue; }
         if (!r.ok) continue;
@@ -146,6 +147,7 @@ function sql(s, P, Ls) {
 }
 
 // ---------- main ----------
+log('keys', KEYS.length);
 const queue = rd(path.join(ROOT, 'queue.json'), []);
 let wrote = 0;
 try {
