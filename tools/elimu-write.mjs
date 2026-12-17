@@ -6,7 +6,7 @@ import fs from 'node:fs'; import path from 'node:path';
 
 const VAULT = process.env.VAULT_DIR || 'vault';
 const ROOT = path.join(VAULT, 'data/elimu/gen');
-const KEYS = [process.env.KEY_A, process.env.KEY_B, process.env.KEY_C].filter(Boolean);
+const KEYS = [process.env.KEY_A, process.env.KEY_B, process.env.KEY_C, process.env.KEY_D, process.env.KEY_E].filter(Boolean);
 const WRITE_MODELS = ['gemini-flash-latest', 'gemini-3.5-flash', 'gemini-3-flash-preview', 'gemini-flash-lite-latest'];
 const CHECK_MODELS = ['gemini-flash-lite-latest', 'gemini-flash-latest'];
 const BUDGET_MS = Number(process.env.BUDGET_MIN || 50) * 60000; const T0 = Date.now();
@@ -14,7 +14,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 const rd = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
 const wr = (f, x) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, typeof x === 'string' ? x : JSON.stringify(x, null, 1)); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-let keyAt = 0; const dead = new Set();
+let keyAt = 0; const dead = new Set(); const hits = {};
 
 async function gemini(prompt, { models = WRITE_MODELS, json = true, search = false, temp = 0.4 } = {}) {
   for (let round = 0; round < 3; round++) {
@@ -25,8 +25,11 @@ async function gemini(prompt, { models = WRITE_MODELS, json = true, search = fal
         if (search) body.tools = [{ google_search: {} }];
         const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: 'POST', signal: AbortSignal.timeout(180000),
           headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(body) });
-        if (!r.ok) log('model', m, 'key', (keyAt + k) % KEYS.length, 'status', r.status, (await r.clone().text()).slice(0, 160).replace(/\s+/g, ' '));
-        if (r.status === 429) { dead.add(m + key); continue; }
+        if (!r.ok) log("model", m, "key", (keyAt + k) % KEYS.length, "status", r.status, ((await r.clone().text()).match(/quotaId[^,]*|PerDay|PerMinute/g) || []).join(" ").replace(/\s+/g, ' '));
+        if (r.status === 429) {   // a per minute limit clears in a minute; a daily one does not
+          const t = await r.clone().text(); if (/PerDay/i.test(t) || (hits[m + key] = (hits[m + key] || 0) + 1) > 3) { dead.add(m + key); continue; }
+          await sleep(65000); k--; continue;
+        }
         if (r.status === 404 || r.status === 400) { dead.add(m + key); continue; }
         if (!r.ok) continue;
         const j = await r.json(); const t = (j.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? '').join('');

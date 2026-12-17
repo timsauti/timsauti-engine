@@ -2,7 +2,7 @@ name: elimu-write
 # Writes Sauti ya Elimu lessons for Grades 4 to 6 and 10 to 12 with the free Gemini keys (owner, 17 Dec 2026). Resumes each run.
 on:
   workflow_dispatch:
-  schedule: [{ cron: '20 */3 * * *' }]
+  schedule: [{ cron: '20 * * * *' }]
 concurrency: { group: elimu-write, cancel-in-progress: false }
 jobs:
   run:
@@ -14,7 +14,7 @@ jobs:
         with: { node-version: 22 }
       - env: { VAULT_TOKEN: '${{ secrets.VAULT_TOKEN }}' }
         run: git clone -q --depth 1 "https://x-access-token:${VAULT_TOKEN}@github.com/timsauti/timsauti-agent.git" vault
-      - env: { KEY_A: '${{ secrets.GEMINI_OPPDESK_KEY }}', KEY_B: '${{ secrets.GEMINI_BETDESK_KEY }}', BUDGET_MIN: '48' }
+      - env: { KEY_A: '${{ secrets.GEMINI_OPPDESK_KEY }}', KEY_B: '${{ secrets.GEMINI_BETDESK_KEY }}', KEY_C: '${{ secrets.ELIMU_KEY_1 }}', KEY_D: '${{ secrets.ELIMU_KEY_2 }}', KEY_E: '${{ secrets.ELIMU_KEY_3 }}', BUDGET_MIN: '48' }
         run: node tools/elimu-write.mjs
       - if: always()
         run: |
