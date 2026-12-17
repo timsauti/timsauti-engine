@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
   schedule: [{ cron: '20 * * * *' }]
 concurrency: { group: elimu-write, cancel-in-progress: false }
+permissions: { contents: read, actions: write }
 jobs:
   run:
     runs-on: ubuntu-latest
@@ -20,3 +21,9 @@ jobs:
         run: |
           cd vault && git config user.name timsauti-bot && git config user.email bot@timsauti.local
           git add data/elimu/gen && (git diff --cached --quiet || (git commit -qm "Elimu writer: progress" && for i in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 5; done))
+      - name: Keep going while lessons are being written
+        if: always()
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          w=$(node -e "try{const s=require('./vault/data/elimu/gen/status.json');const left=s.subjects.some(x=>!x.done);console.log(left&&s.wrote_this_run>0?'yes':'no')}catch{console.log('no')}")
+          echo "continue: $w"; if [ "$w" = yes ]; then gh workflow run elimu-write.yml --ref main; fi
