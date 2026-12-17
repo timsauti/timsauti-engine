@@ -27,7 +27,7 @@ async function gemini(prompt, { models = WRITE_MODELS, json = true, search = fal
           headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(body) });
         if (!r.ok) log("model", m, "key", (keyAt + k) % KEYS.length, "status", r.status, ((await r.clone().text()).match(/quotaId[^,]*|PerDay|PerMinute/g) || []).join(" ").replace(/\s+/g, ' '));
         if (r.status === 429) {   // a per minute limit clears in a minute; a daily one does not
-          const t = await r.clone().text(); if (/PerDay/i.test(t) || (hits[m + key] = (hits[m + key] || 0) + 1) > 3) { dead.add(m + key); continue; }
+          const t = await r.clone().text(); if (search || /PerDay/i.test(t) || (hits[m + key] = (hits[m + key] || 0) + 1) > 1) { dead.add(m + key); continue; }
           await sleep(65000); k--; continue;
         }
         if (r.status === 404 || r.status === 400) { dead.add(m + key); continue; }
