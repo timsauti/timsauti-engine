@@ -90,6 +90,7 @@ Kenyan contexts (shillings, counties, local crops, names like Wanjiru, Otieno, M
 const level = (g) => (/Grade [456]$/.test(g) ? `Learners are about ${Number(g.slice(6)) + 5} years old: short sentences, simple everyday words, friendly tone, very concrete examples.`
   : /Grade 1[012]/.test(g) ? 'Learners are in Senior School (about 15 to 18): precise subject vocabulary and exam style questions, KNEC standard.' : '');
 
+const PLANQ = (s) => `From your knowledge of the KICD rationalised curriculum design for ${s.grade} ${s.subject} in Kenya, plan 12 to 22 lessons, one per sub strand, in curriculum order. Reply ONLY JSON {"design": "KICD ${s.grade} ${s.subject} curriculum design", "lessons": [{"n":1,"title":"...","substrand":"1.1 ...","outline":"content and learning outcomes"}]}`;
 async function plan(s) {
   const f = path.join(ROOT, s.slug, 'plan.json'); const have = rd(f, null); if (have) return have;
   log('planning', s.slug);
@@ -97,7 +98,7 @@ async function plan(s) {
 List its strands and sub strands with the main content and specific learning outcomes of each. Then plan lessons for a free online learning platform:
 one lesson per sub strand (split a very large sub strand in two, merge tiny ones), 12 to 22 lessons in curriculum order.
 Reply with ONLY JSON: {"design": "exact name of the curriculum design document", "lessons": [{"n": 1, "title": "...", "substrand": "1.1 ...", "outline": "content and learning outcomes to cover"}]}`,
-    { search: true, json: true, temp: 0.2 });
+    { search: true, json: true, temp: 0.2 }).catch((e) => { log('search plan failed, planning without web search:', e.message); dead.clear(); return gemini(PLANQ(s), { json: true, temp: 0.2 }); });
   if (!Array.isArray(t.lessons) || t.lessons.length < 8) throw new Error('plan too short for ' + s.slug);
   t.lessons = t.lessons.slice(0, 24).map((l, i) => ({ ...l, n: i + 1 })); wr(f, t); return t;
 }
