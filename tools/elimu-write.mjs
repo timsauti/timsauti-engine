@@ -148,7 +148,7 @@ function sql(s, P, Ls) {
 }
 
 // ---------- main ----------
-log('keys', KEYS.length);
+log('keys', KEYS.length, 'A', !!process.env.KEY_A, 'B', !!process.env.KEY_B);
 const queue = rd(path.join(ROOT, 'queue.json'), []);
 let wrote = 0;
 try {

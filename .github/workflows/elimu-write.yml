@@ -14,7 +14,7 @@ jobs:
         with: { node-version: 22 }
       - env: { VAULT_TOKEN: '${{ secrets.VAULT_TOKEN }}' }
         run: git clone -q --depth 1 "https://x-access-token:${VAULT_TOKEN}@github.com/timsauti/timsauti-agent.git" vault
-      - env: { KEY_A: '${{ secrets.GEMINI_OPPDESK_KEY }}', KEY_B: '${{ secrets.GEMINI_BETDESK_KEY }}', KEY_C: '${{ secrets.GEMINI_API_KEY }}', BUDGET_MIN: '48' }
+      - env: { KEY_A: '${{ secrets.GEMINI_OPPDESK_KEY }}', KEY_B: '${{ secrets.GEMINI_BETDESK_KEY }}', BUDGET_MIN: '48' }
         run: node tools/elimu-write.mjs
       - if: always()
         run: |
