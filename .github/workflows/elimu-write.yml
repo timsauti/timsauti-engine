@@ -1,0 +1,22 @@
+name: elimu-write
+# Writes Sauti ya Elimu lessons for Grades 4 to 6 and 10 to 12 with the free Gemini keys (owner, 17 Dec 2026). Resumes each run.
+on:
+  workflow_dispatch:
+  schedule: [{ cron: '20 */3 * * *' }]
+concurrency: { group: elimu-write, cancel-in-progress: false }
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - env: { VAULT_TOKEN: '${{ secrets.VAULT_TOKEN }}' }
+        run: git clone -q --depth 1 "https://x-access-token:${VAULT_TOKEN}@github.com/timsauti/timsauti-agent.git" vault
+      - env: { KEY_A: '${{ secrets.GEMINI_OPPDESK_KEY }}', KEY_B: '${{ secrets.GEMINI_BETDESK_KEY }}', KEY_C: '${{ secrets.GEMINI_API_KEY }}', BUDGET_MIN: '48' }
+        run: node tools/elimu-write.mjs
+      - if: always()
+        run: |
+          cd vault && git config user.name timsauti-bot && git config user.email bot@timsauti.local
+          git add data/elimu/gen && (git diff --cached --quiet || (git commit -qm "Elimu writer: progress" && for i in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 5; done))
