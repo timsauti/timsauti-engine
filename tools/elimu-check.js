@@ -6,7 +6,7 @@ const { chromium } = require('playwright');
   const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
   const B = 'https://technapesa.co.ke/elimu/';
   const shot = async (n) => { await p.waitForTimeout(1500); await p.screenshot({ path: `shots/${n}.png`, fullPage: true }); console.log('shot ' + n); };
-  await p.goto(B); await p.waitForSelector('text=Choose your learning level'); await p.waitForSelector('text=Junior School', { timeout: 20000 }); await p.waitForSelector('text=Featured Education Partners', { timeout: 20000 }); await shot('1-home');
+  await p.goto(B); await p.waitForSelector('text=Explore learning'); await p.waitForSelector('text=Explore learning', { timeout: 20000 }); await p.waitForSelector('text=Reach more learners', { timeout: 20000 }); await shot('1-home');
   await p.goto(B + '?v=sponsor'); await p.waitForSelector('text=Meet the learners'); await p.waitForSelector('text=DEMONSTRATION PROFILE', { timeout: 20000 }); await shot('1b-sponsor');
   await p.locator('a', { hasText: 'View profile' }).first().click(); await p.waitForSelector('text=My educational needs'); await shot('1c-profile');
   await p.goto(B + '?v=advertise'); await p.waitForSelector('text=Advertise your education business'); await p.waitForSelector('text=Founding Partner offer'); await p.waitForSelector('text=KSh 25,000'); await shot('1f-advertise');
@@ -44,7 +44,7 @@ const { chromium } = require('playwright');
   await p.goto(B + '?v=notes&id=1'); await p.waitForSelector('text=Revision notes'); await shot('15-notes');
   await p.goto(B + '?v=ask'); await p.waitForSelector('text=to ask a teacher'); await p.goto(B + '?v=progress'); await p.waitForSelector('text=to see your progress'); console.log('phase4 pages ok');
   const links = {};
-  await p.goto(B); await p.waitForSelector('text=Choose your learning level');
+  await p.goto(B); await p.waitForSelector('text=Explore learning');
   for (const h of await p.$$eval('header a, footer a', (as) => [...new Set(as.map((a) => a.href))])) { const r = await p.request.get(h); links[h.replace('https://technapesa.co.ke', '')] = r.status(); }
   const pdf9 = {};
   for (const g of ['8', '9']) for (const n of ['mathematics', 'english', 'integrated-science', 'social-studies', 'agriculture', 'pre-technical', 'cre', 'kiswahili', 'creative-arts']) { const r = await p.request.head('https://technapesa.co.ke/elimu/notes/grade-' + g + '-' + n + '.pdf'); pdf9[g + ':' + n] = r.status(); }
@@ -62,7 +62,7 @@ const { chromium } = require('playwright');
     const r = await x.goto(B + 'design/'); if (r && r.ok()) { await x.waitForTimeout(1500); await x.screenshot({ path: 'shots/0-design.png', fullPage: true }); console.log('shot 0-design'); }
     await x.goto(B); await x.waitForTimeout(2500); await x.screenshot({ path: 'shots/0-home-phone-top.png' }); console.log('shot 0-home-phone-top'); await x.close();
   }
-  const d = await b.newPage({ viewport: { width: 1280, height: 900 } }); await d.goto(B); await d.waitForSelector('text=Featured Education Partners', { timeout: 20000 }); await d.waitForTimeout(1500); await d.screenshot({ path: 'shots/19-home-desktop.png', fullPage: true }); console.log('shot 19-home-desktop');
+  const d = await b.newPage({ viewport: { width: 1280, height: 900 } }); await d.goto(B); await d.waitForSelector('text=Reach more learners', { timeout: 20000 }); await d.waitForTimeout(1500); await d.screenshot({ path: 'shots/19-home-desktop.png', fullPage: true }); console.log('shot 19-home-desktop');
   console.log(JSON.stringify({ links, pdf9, grade9_subjects: g9, form4_subjects: f4, form4_pdf: pdf4, demo_blocked: demoBlocked, form_validation: validation, form_sent: process.env.SEND_TEST_ENQUIRY === '1' }));
   console.log(JSON.stringify({ offline_banner: off, lesson_opens_offline: lessonOffline, errors: errs.slice(0, 5) }));
   // Timsauti Training: read only. Data that needs a real participant is replaced by sample data in the browser only.
