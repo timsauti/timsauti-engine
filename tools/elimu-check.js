@@ -9,7 +9,7 @@ const { chromium } = require('playwright');
   await p.goto(B); await p.waitForSelector('text=Choose your learning level'); await p.waitForSelector('text=Junior School', { timeout: 20000 }); await p.waitForSelector('text=Featured Education Partners', { timeout: 20000 }); await shot('1-home');
   await p.goto(B + '?v=sponsor'); await p.waitForSelector('text=Meet the learners'); await p.waitForSelector('text=DEMONSTRATION PROFILE', { timeout: 20000 }); await shot('1b-sponsor');
   await p.locator('a', { hasText: 'View profile' }).first().click(); await p.waitForSelector('text=My educational needs'); await shot('1c-profile');
-  await p.goto(B + '?v=advertise'); await p.waitForSelector('text=Advertise your education business'); await p.waitForSelector('text=Founding Partner offer'); await shot('1f-advertise');
+  await p.goto(B + '?v=advertise'); await p.waitForSelector('text=Advertise your education business'); await p.waitForSelector('text=Founding Partner offer'); await p.waitForSelector('text=KSh 25,000'); await shot('1f-advertise');
   await p.goto(B + '?v=listings'); await p.waitForSelector('text=Your business could be here'); await shot('1g-listings');
   await p.goto(B + '?v=partner'); await p.waitForSelector('text=Send a partnership enquiry'); await shot('1d-partner');
   { const r = await p.request.head('https://technapesa.co.ke/elimu/notes/form-4-mathematics.pdf'); var pdf4 = r.status(); }
