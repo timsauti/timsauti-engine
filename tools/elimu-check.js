@@ -6,9 +6,11 @@ const { chromium } = require('playwright');
   const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
   const B = 'https://technapesa.co.ke/elimu/';
   const shot = async (n) => { await p.waitForTimeout(1500); await p.screenshot({ path: `shots/${n}.png`, fullPage: true }); console.log('shot ' + n); };
-  await p.goto(B); await p.waitForSelector('text=Choose your learning level'); await p.waitForSelector('text=Junior School', { timeout: 20000 }); await p.waitForSelector('text=Give a Learner a Chance.', { timeout: 20000 }); await shot('1-home');
+  await p.goto(B); await p.waitForSelector('text=Choose your learning level'); await p.waitForSelector('text=Junior School', { timeout: 20000 }); await p.waitForSelector('text=Featured Education Partners', { timeout: 20000 }); await shot('1-home');
   await p.goto(B + '?v=sponsor'); await p.waitForSelector('text=Meet the learners'); await p.waitForSelector('text=DEMONSTRATION PROFILE', { timeout: 20000 }); await shot('1b-sponsor');
   await p.locator('a', { hasText: 'View profile' }).first().click(); await p.waitForSelector('text=My educational needs'); await shot('1c-profile');
+  await p.goto(B + '?v=advertise'); await p.waitForSelector('text=Advertise your education business'); await p.waitForSelector('text=Founding Partner offer'); await shot('1f-advertise');
+  await p.goto(B + '?v=listings'); await p.waitForSelector('text=Your business could be here'); await shot('1g-listings');
   await p.goto(B + '?v=partner'); await p.waitForSelector('text=Send a partnership enquiry'); await shot('1d-partner');
   { const r = await p.request.head('https://technapesa.co.ke/elimu/notes/form-4-mathematics.pdf'); var pdf4 = r.status(); }
   await p.goto(B + '?v=learn&g=Form%204'); await p.waitForSelector('text=Form 4 subjects', { timeout: 20000 }).catch(() => {}); const f4 = await p.locator('button.el-card').count(); await shot('19-form-4');
@@ -55,7 +57,7 @@ const { chromium } = require('playwright');
   if (process.env.SEND_TEST_ENQUIRY === '1') {
   await p.fill('input[type=email]', 'test@example.com'); await p.fill('textarea', 'Automated test of the partnership form. Please mark as closed.');
   await p.click('button:has-text("Send partnership enquiry")'); await p.waitForSelector('text=Thank you.', { timeout: 15000 }); await shot('18-form-sent'); }
-  const d = await b.newPage({ viewport: { width: 1280, height: 900 } }); await d.goto(B); await d.waitForSelector('text=Give a Learner a Chance.', { timeout: 20000 }); await d.waitForTimeout(1500); await d.screenshot({ path: 'shots/19-home-desktop.png', fullPage: true }); console.log('shot 19-home-desktop');
+  const d = await b.newPage({ viewport: { width: 1280, height: 900 } }); await d.goto(B); await d.waitForSelector('text=Featured Education Partners', { timeout: 20000 }); await d.waitForTimeout(1500); await d.screenshot({ path: 'shots/19-home-desktop.png', fullPage: true }); console.log('shot 19-home-desktop');
   console.log(JSON.stringify({ links, pdf9, grade9_subjects: g9, form4_subjects: f4, form4_pdf: pdf4, demo_blocked: demoBlocked, form_validation: validation, form_sent: process.env.SEND_TEST_ENQUIRY === '1' }));
   console.log(JSON.stringify({ offline_banner: off, lesson_opens_offline: lessonOffline, errors: errs.slice(0, 5) }));
   // Timsauti Training: read only. Data that needs a real participant is replaced by sample data in the browser only.
