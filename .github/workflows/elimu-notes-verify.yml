@@ -1,0 +1,22 @@
+name: elimu-notes-verify
+# Proves a signed in learner can download a booklet and a guest cannot (18 Dec 2026). Uses a throwaway account it deletes at the end.
+on: { workflow_dispatch: {} }
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - env: { T: '${{ secrets.SUPABASE_ACCESS_TOKEN }}', REF: kbaetbnzurntvhcqzihc }
+        run: |
+          set -u
+          KEYS=$(curl -sf -H "Authorization: Bearer $T" "https://api.supabase.com/v1/projects/$REF/api-keys?reveal=true")
+          K=$(echo "$KEYS" | jq -r '.[]|select(.name=="service_role")|.api_key'); A=$(echo "$KEYS" | jq -r '.[]|select(.name=="anon")|.api_key'); echo "::add-mask::$K"; echo "::add-mask::$A"
+          U="https://$REF.supabase.co"; E="notes-check-$RANDOM$RANDOM@example.com"; P=$(openssl rand -hex 16); echo "::add-mask::$P"
+          ID=$(curl -sf -X POST "$U/auth/v1/admin/users" -H "Authorization: Bearer $K" -H "apikey: $K" -H 'content-type: application/json' -d "{\"email\":\"$E\",\"password\":\"$P\",\"email_confirm\":true}" | jq -r .id)
+          trap 'curl -s -o /dev/null -X DELETE "$U/auth/v1/admin/users/$ID" -H "Authorization: Bearer $K" -H "apikey: $K"; echo "test account deleted"' EXIT
+          JWT=$(curl -sf -X POST "$U/auth/v1/token?grant_type=password" -H "apikey: $A" -H 'content-type: application/json' -d "{\"email\":\"$E\",\"password\":\"$P\"}" | jq -r .access_token); echo "::add-mask::$JWT"
+          echo "GUEST $(curl -s -X POST "$U/functions/v1/elimu-notes" -H "Authorization: Bearer $A" -H "apikey: $A" -H 'content-type: application/json' -d '{"file":"/elimu/notes/grade-4-mathematics.pdf","token":""}' | head -c 120)"
+          for f in grade-4-mathematics grade-5-kiswahili grade-6-english; do
+            L=$(curl -s -X POST "$U/functions/v1/elimu-notes" -H "Authorization: Bearer $JWT" -H "apikey: $A" -H 'content-type: application/json' -d "{\"file\":\"/elimu/notes/$f.pdf\",\"token\":\"\"}" | jq -r '.url // .error')
+            curl -s -o b.pdf "$L"; echo "SIGNED_IN $f $(head -c 5 b.pdf) $(stat -c %s b.pdf) bytes"
+          done
+          echo "LINKS $(curl -s "$U/rest/v1/elimu_subjects?select=slug,notes_url&notes_url=like.*grade-*" -H "apikey: $A" | jq -r '.[].slug' | grep -cE 'grade-(4|5|6)-')"

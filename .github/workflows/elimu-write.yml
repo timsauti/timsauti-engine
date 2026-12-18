@@ -2,7 +2,7 @@ name: elimu-write
 # Writes Sauti ya Elimu lessons for Grades 4 to 6 and 10 to 12 with the free Gemini keys (owner, 17 Dec 2026). Resumes each run.
 on:
   workflow_dispatch:
-  schedule: [{ cron: '20 * * * *' }]
+  schedule: [{ cron: '20 * * * *' }, { cron: '4 8 * * *' }, { cron: '34 8 * * *' }]
 concurrency: { group: elimu-write, cancel-in-progress: false }
 permissions: { contents: read, actions: write }
 jobs:
