@@ -1,0 +1,35 @@
+name: elimu-books
+# Sauti ya Elimu notes booklets by Timsauti for finished subjects (owner, 18 Dec 2026): build, upload to the private store, link to the subject.
+on:
+  workflow_dispatch:
+    inputs: { only: { description: 'Optional slugs to rebuild, comma separated', required: false } }
+  schedule: [{ cron: '40 */6 * * *' }]
+concurrency: { group: elimu-books, cancel-in-progress: false }
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm i --no-save playwright@1.49.1 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - env: { VAULT_TOKEN: '${{ secrets.VAULT_TOKEN }}' }
+        run: git clone -q --depth 1 "https://x-access-token:${VAULT_TOKEN}@github.com/timsauti/timsauti-agent.git" vault
+      - env: { ONLY: '${{ inputs.only }}' }
+        run: node tools/elimu-book.mjs
+      - name: Upload and link
+        env: { T: '${{ secrets.SUPABASE_ACCESS_TOKEN }}', REF: kbaetbnzurntvhcqzihc }
+        run: |
+          [ -s books/made.txt ] || { echo "nothing new"; exit 0; }
+          K=$(curl -sf -H "Authorization: Bearer $T" "https://api.supabase.com/v1/projects/$REF/api-keys?reveal=true" | jq -r '.[]|select(.name=="service_role")|.api_key'); echo "::add-mask::$K"
+          S="https://$REF.supabase.co/storage/v1"
+          for slug in $(cat books/made.txt); do
+            c=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$S/object/elimu-notes/$slug.pdf" -H "Authorization: Bearer $K" -H "apikey: $K" -H 'content-type: application/pdf' -H 'x-upsert: true' --data-binary @"books/$slug.pdf")
+            if [ "$c" = 200 ]; then
+              q="update public.elimu_subjects set notes_url = '/elimu/notes/$slug.pdf' where slug = '$slug' returning slug"
+              r=$(curl -sf -X POST "https://api.supabase.com/v1/projects/$REF/database/query" -H "Authorization: Bearer $T" -H 'content-type: application/json' -d "$(jq -n --arg s "$q" '{query:$s}')")
+              echo "LINKED $slug $r"; echo "$(date -u +%FT%TZ)" > "vault/data/elimu/gen/$slug/book.done"
+            else echo "UPLOAD FAILED $slug $c"; fi
+          done
+          cd vault && git config user.name timsauti-bot && git config user.email bot@timsauti.local && git add data/elimu/gen && (git diff --cached --quiet || (git commit -qm "Elimu booklets made" && for i in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 5; done))
