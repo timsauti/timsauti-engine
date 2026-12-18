@@ -16,6 +16,15 @@ const wr = (f, x) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.wr
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let keyAt = 0; const dead = new Set(); const hits = {};
 
+function firstJson(t) {
+  const a = t.search(/[[{]/); if (a < 0) throw new Error('no json');
+  let d = 0, q = false, e = false;
+  for (let i = a; i < t.length; i++) { const c = t[i];
+    if (q) { if (e) e = false; else if (c === '\\') e = true; else if (c === '"') q = false; continue; }
+    if (c === '"') q = true; else if (c === '{' || c === '[') d++; else if (c === '}' || c === ']') { if (--d === 0) return JSON.parse(t.slice(a, i + 1)); }
+  }
+  throw new Error('unfinished json');
+}
 async function gemini(prompt, { models = WRITE_MODELS, json = true, search = false, temp = 0.4 } = {}) {
   for (let round = 0; round < 3; round++) {
     for (const m of models) for (let k = 0; k < KEYS.length; k++) {
@@ -36,8 +45,7 @@ async function gemini(prompt, { models = WRITE_MODELS, json = true, search = fal
         if (!t) continue;
         keyAt = (keyAt + 1) % KEYS.length;
         if (!json) return t;
-        const s = t.slice(t.indexOf(t.trim().startsWith('[') ? '[' : '{'), Math.max(t.lastIndexOf('}'), t.lastIndexOf(']')) + 1);
-        return JSON.parse(s);
+        return firstJson(t);   // 18 Dec: the lite model adds text after its JSON; read only the first complete JSON value
       } catch (e) { log('model error', m, String(e.message).slice(0, 80)); }
     }
     if (dead.size >= models.length * KEYS.length) throw new Error('QUOTA');
