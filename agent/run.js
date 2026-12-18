@@ -337,6 +337,11 @@ async function photoMatch(post) {
   const s = post.sauti || {}; if (!s.photo) return { ok: false, score: 0, why: 'no photo' };
   if (/[\\/]o_|owner_/.test(s.photo) || post.owner) return { ok: true, score: 5, why: 'owner supplied' };
   const stock = /c_topic_|[\\/]topics[\\/]/.test(s.photo);
+  // owner, 18 Dec 2026 ("why post a garden when talking of roads?"): a stock photo must come from the story's own topic, and must score 4 or more
+  if (stock && s.photoHint) {
+    const want = String(s.photoHint).toLowerCase().split(/\s+/)[0]; const got = (String(s.photo).match(/c_topic_([a-z]+)/) || [])[1];
+    if (want && got && want !== got) return { ok: false, score: 1, why: `stock photo is ${got}, the story is about ${s.photoHint}` };
+  }
   let b64; try { b64 = fs.readFileSync(path.join(ROOT, s.photo)).toString('base64'); } catch (e) { return { ok: false, score: 0, why: 'photo missing' }; }
   const story = String(post.caption || '').replace(/\s+/g, ' ').slice(0, 600);
   try {
@@ -350,7 +355,7 @@ Look ONLY at this photograph. Would a reader looking at it with the headline fee
 Also 1 if it shows a different named person than the story is about. Return JSON {"score":1-5,"shows":"what the photo shows, in a few words","why":"few words"}`,
       audio: { mime: 'image/jpeg', data: b64 } });
     const sc = Number(v && v.score) || 0;
-    return { ok: sc >= 3, score: sc,   // owner, 11 Dec 2026: a closely related photo (a market for a market story) is fine; only unrelated or misleading ones are refused
+    return { ok: sc >= (stock ? 4 : 3), score: sc,   // owner, 11 Dec 2026: a closely related photo (a market for a market story) is fine; only unrelated or misleading ones are refused
       why: String((v && (v.shows + ': ' + v.why)) || '').slice(0, 160) };
   } catch (e) { return { ok: false, score: 0, why: 'photo test could not run' }; }
 }
