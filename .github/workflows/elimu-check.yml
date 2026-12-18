@@ -28,4 +28,4 @@ jobs:
           D=vault/data/elimu/check; L='${{ inputs.label }}'; [ -n "$L" ] && D="$D/$(echo "$L" | tr -cd 'a-z0-9-')"
           mkdir -p "$D" && rm -f "$D"/*.png && cp shots/*.png shots/*.pdf "$D"/ 2>/dev/null || true
           cd vault && git config user.name agent && git config user.email agent@users.noreply.github.com
-          git add -A data/elimu && (git diff --cached --quiet || git commit -q -m "Sauti ya Elimu live check screenshots") && git push -q || true
+          git add -A data/elimu && (git diff --cached --quiet || git commit -q -m "Sauti ya Elimu live check screenshots") && (git push -q || (git pull -q --rebase && git push -q)) || true
