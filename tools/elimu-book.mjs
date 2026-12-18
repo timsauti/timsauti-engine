@@ -36,6 +36,7 @@ figure { margin: 3mm 0; text-align: center; page-break-inside: avoid; } figure i
 .tbrand img { height: 22mm; } .tbrand .t { font-size: 10pt; line-height: 1.4; }
 .foot img { height: 4mm; vertical-align: middle; margin-right: 2mm; }`;
 
+const FOOT = `<div style="width:100%;margin:0 15mm;padding-top:2mm;border-top:1px solid #ccc;font-family:Arial,sans-serif;font-size:7.5pt;color:#46514E;display:flex;justify-content:space-between;align-items:center"><span><img src="${TIMSAUTI}" style="height:4mm;vertical-align:middle;margin-right:2mm">© Sauti ya Elimu by Timsauti · sautiyaelimu.co.ke</span><span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>`;
 function build(s, P, Ls, svgDir) {
   const sw = s.subject === 'Kiswahili'; const NOTE = sw ? NOTE_SW : NOTE_EN;
   const T = sw ? { ex: 'MFANO', ans: 'Jibu', words: 'Maneno muhimu', pr: 'Zoezi', sum: 'Muhtasari: kumbuka haya', quiz: 'Jaribio fupi', goal: 'Lengo', lesson: 'SOMO', answers: 'Majibu', contents: 'Yaliyomo' }
@@ -66,7 +67,7 @@ function build(s, P, Ls, svgDir) {
   }
   const ans = answers.map((a) => `<div class="ansblock"><h3>${sw ? 'Somo' : 'Lesson'} ${a.n}: ${esc(a.title)}</h3>${a.pr.length ? `<b>${T.pr}</b><ol>${a.pr.map(([, x]) => `<li>${rt(x)}</li>`).join('')}</ol>` : ''}<b>${T.quiz}</b><ol>${a.quiz.map((x) => `<li>${esc(x)}</li>`).join('')}</ol></div>`).join('');
   return `<!doctype html><html><head><meta charset="utf-8"><title>${s.grade} ${s.subject} Notes | Sauti ya Elimu by Timsauti</title><style>${CSS}</style></head><body>
-<div class="foot"><span><img src="${TIMSAUTI}">© Sauti ya Elimu by Timsauti · sautiyaelimu.co.ke</span><span>Free for learning. Not for sale.</span></div>
+
 <div class="cover"><div class="brand"><img src="${ELIMU}"><div><div style="font-size:20pt;font-weight:800">Sauti ya <span style="color:#F2C46D">Elimu</span></div><div style="font-size:10pt;opacity:.85">by Timsauti</div></div></div>
 <div><div class="gold">${s.grade.toUpperCase()} · ${sw ? 'NOTI KAMILI' : 'FULL NOTES'}</div><h1>${s.subject}</h1><p style="font-size:14pt;margin-top:6mm;max-width:150mm">${sw ? 'Noti zilizo wazi, mifano, michoro, mazoezi na majaribio, pamoja na majibu yote mwishoni. Zimeandikwa kufuata mtaala wa KICD.' : `Clear notes, worked examples, diagrams, practice exercises and quizzes, with all the answers at the back. Written to follow the KICD ${s.grade} curriculum design.`}</p></div>
 <div><div class="band" style="margin-bottom:5mm"><b>${Ls.length} ${sw ? 'masomo' : 'lessons'}</b> · ${sw ? 'Jifunze bure zaidi' : 'Learn more free'} at <b>sautiyaelimu.co.ke</b>: online quizzes, the Daily Challenge and revision papers.</div>
@@ -79,7 +80,7 @@ ${body}
 const queue = JSON.parse(fs.readFileSync(path.join(ROOT, 'queue.json'), 'utf8'));
 const only = process.env.ONLY ? process.env.ONLY.split(',') : null;
 fs.mkdirSync('books', { recursive: true });
-const browser = await chromium.launch(); const made = [];
+const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {}); const made = [];
 for (const s of queue) {
   const d = path.join(ROOT, s.slug);
   if (!fs.existsSync(path.join(d, 'migration.sql'))) continue;
@@ -87,7 +88,7 @@ for (const s of queue) {
   const P = JSON.parse(fs.readFileSync(path.join(d, 'plan.json'), 'utf8'));
   const Ls = P.lessons.map((l) => JSON.parse(fs.readFileSync(path.join(d, 'lessons', String(l.n).padStart(2, '0') + '.json'), 'utf8')));
   const page = await browser.newPage(); await page.setContent(build(s, P, Ls, path.join(d, 'svg')), { waitUntil: 'load' });
-  await page.pdf({ path: `books/${s.slug}.pdf`, format: 'A4', printBackground: true, margin: { top: '16mm', bottom: '18mm', left: '15mm', right: '15mm' } });
+  await page.pdf({ path: `books/${s.slug}.pdf`, format: 'A4', printBackground: true, displayHeaderFooter: true, headerTemplate: '<span></span>', footerTemplate: FOOT, margin: { top: '16mm', bottom: '18mm', left: '15mm', right: '15mm' } });
   await page.close(); made.push(s.slug); console.log('BOOK', s.slug, Ls.length, 'lessons', Math.round(fs.statSync(`books/${s.slug}.pdf`).size / 1024), 'KB');
 }
 await browser.close();
