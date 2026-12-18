@@ -29,7 +29,7 @@ jobs:
             if [ "$c" = 200 ]; then
               q="update public.elimu_subjects set notes_url = '/elimu/notes/$slug.pdf' where slug = '$slug' returning slug"
               r=$(curl -sf -X POST "https://api.supabase.com/v1/projects/$REF/database/query" -H "Authorization: Bearer $T" -H 'content-type: application/json' -d "$(jq -n --arg s "$q" '{query:$s}')")
-              echo "LINKED $slug $r"; echo "$(date -u +%FT%TZ)" > "vault/data/elimu/gen/$slug/book.done"
+              if echo "$r" | grep -q "$slug"; then echo "LINKED $slug"; date -u +%FT%TZ > "vault/data/elimu/gen/$slug/book.done"; else echo "WAITING $slug (subject not live yet)"; fi
             else echo "UPLOAD FAILED $slug $c"; fi
           done
           cd vault && git config user.name timsauti-bot && git config user.email bot@timsauti.local && git add data/elimu/gen && (git diff --cached --quiet || (git commit -qm "Elimu booklets made" && for i in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 5; done))
