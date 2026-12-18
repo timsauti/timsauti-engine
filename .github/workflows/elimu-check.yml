@@ -19,8 +19,7 @@ jobs:
           echo "$BASE" | grep -qE '^https://[a-z0-9-]+\.technapesa\.pages\.dev$' || { echo "only technapesa preview addresses are allowed"; exit 1; }
           sed -i "s#https://technapesa.co.ke#$BASE#g; s#https://sautiyaelimu.co.ke#$BASE#g" tools/elimu-check.js
       - run: node tools/elimu-check.js
-        env: { ELIMU_EXTRA: '${{ inputs.label }}' }
-        env: { SUPABASE_ACCESS_TOKEN: '${{ secrets.SUPABASE_ACCESS_TOKEN }}' }
+        env: { ELIMU_EXTRA: '${{ inputs.label }}', SUPABASE_ACCESS_TOKEN: '${{ secrets.SUPABASE_ACCESS_TOKEN }}' }
       - name: Save screenshots to the private store
         if: always()
         env: { VAULT_TOKEN: '${{ secrets.VAULT_TOKEN }}' }
