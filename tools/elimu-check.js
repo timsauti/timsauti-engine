@@ -57,6 +57,11 @@ const { chromium } = require('playwright');
   if (process.env.SEND_TEST_ENQUIRY === '1') {
   await p.fill('input[type=email]', 'test@example.com'); await p.fill('textarea', 'Automated test of the partnership form. Please mark as closed.');
   await p.click('button:has-text("Send partnership enquiry")'); await p.waitForSelector('text=Thank you.', { timeout: 15000 }); await shot('18-form-sent'); }
+  if (process.env.ELIMU_EXTRA) {   // redesign review (18 Dec 2026): the design sample page and the phone menu
+    const x = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+    const r = await x.goto(B + 'design/'); if (r && r.ok()) { await x.waitForTimeout(1500); await x.screenshot({ path: 'shots/0-design.png', fullPage: true }); console.log('shot 0-design'); }
+    await x.goto(B); await x.waitForTimeout(2500); await x.screenshot({ path: 'shots/0-home-phone-top.png' }); console.log('shot 0-home-phone-top'); await x.close();
+  }
   const d = await b.newPage({ viewport: { width: 1280, height: 900 } }); await d.goto(B); await d.waitForSelector('text=Featured Education Partners', { timeout: 20000 }); await d.waitForTimeout(1500); await d.screenshot({ path: 'shots/19-home-desktop.png', fullPage: true }); console.log('shot 19-home-desktop');
   console.log(JSON.stringify({ links, pdf9, grade9_subjects: g9, form4_subjects: f4, form4_pdf: pdf4, demo_blocked: demoBlocked, form_validation: validation, form_sent: process.env.SEND_TEST_ENQUIRY === '1' }));
   console.log(JSON.stringify({ offline_banner: off, lesson_opens_offline: lessonOffline, errors: errs.slice(0, 5) }));
