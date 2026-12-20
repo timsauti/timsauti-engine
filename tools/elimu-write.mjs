@@ -141,8 +141,10 @@ LESSON TEXT: ${JSON.stringify(L.blocks.filter((x) => x.t !== 'practice')).slice(
 }
 
 // ---------- SQL for the coordinator ----------
-const q = (s) => { if (s == null) return 'null'; s = String(s); if (s.includes('$t$')) throw new Error('bad text'); return `$t$${s}$t$`; };
-const j = (x) => { const s = JSON.stringify(x); if (s.includes('$j$')) throw new Error('bad json'); return `$j$${s}$j$`; };
+// owner, 20 Dec: maths text can contain $j$ or $t$ (variables), so pick a quote tag the text does not contain
+const tag = (s, b) => { let t = '$' + b + '$', k = 0; while (s.includes(t)) t = '$' + b + (++k) + '$'; return t; };
+const q = (s) => { if (s == null) return 'null'; s = String(s); const t = tag(s, 't'); return `${t}${s}${t}`; };
+const j = (x) => { const s = JSON.stringify(x); const t = tag(s, 'j'); return `${t}${s}${t}`; };
 function sql(s, P, Ls) {
   const out = [`-- Sauti ya Elimu: ${s.grade} ${s.subject} (${Ls.length} lessons), written with the lesson writer from ${P.design}. Machine checked; spot checks by the owner.`,
     `insert into public.elimu_subjects (stage, grade, name, slug, sort) values ('${s.stage}', ${q(s.grade)}, ${q(s.subject)}, '${s.slug}', ${s.sort}) on conflict (slug) do nothing;`,
