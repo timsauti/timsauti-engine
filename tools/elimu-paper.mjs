@@ -117,7 +117,10 @@ function sql(s, p, code) {
   let o = `-- ${title}\ninsert into public.elimu_exams (subject_id, code, title, minutes, instructions, total_marks, status, source) values\n((select id from public.elimu_subjects where slug = ${q(s.slug)}), ${q(code)}, ${q(title)}, ${minutesFor(s.grade)}, ${q(ins)}, 40, 'published', ${q(src)});\n`;
   const item = (sec, n, x, opts) => `insert into public.elimu_exam_items (exam_id, section, number, prompt, options, marks) values\n(${ex}, '${sec}', ${n}, ${q(x.prompt)}, ${opts ? `array[${x.options.map(q).join(', ')}]::text[]` : 'null'}, ${opts ? 1 : x.marks});\n`
     + `insert into public.elimu_exam_keys (item_id, answer, scheme) values\n((select i.id from public.elimu_exam_items i join public.elimu_exams x on x.id = i.exam_id where x.code = ${q(code)} and i.number = ${n}), ${opts ? x.answer : 'null'}, ${q(String(opts ? x.why : x.scheme).slice(0, 2000))});\n`;
-  p.sectionA.forEach((x, i) => { o += item('A', i + 1, x, true); });
+  // owner, 22 Dec: the writer put most answers in option B; shuffle each question's options (fixed by code and number) so answers spread evenly
+  const rnd = (seed) => { let h = 2166136261; for (const c of seed) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return () => ((h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0) % 1000) / 1000; };
+  p.sectionA.forEach((x, i) => { const r = rnd(code + ':' + i); const ord = [0, 1, 2, 3].sort(() => r() - 0.5);
+    x = { ...x, options: ord.map((k) => x.options[k]), answer: ord.indexOf(x.answer) }; o += item('A', i + 1, x, true); });
   p.sectionB.forEach((x, i) => { o += item('B', 21 + i, x, false); });
   return o;
 }
