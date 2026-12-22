@@ -575,13 +575,10 @@ async function firstComments(page, posts, gemini, clean, audit) {
     if (p.thread && p.thread.lessons && !p.thread.done) {   // a lesson thread: the numbered lessons go in as the Page's comments, in order
       const wait0 = Date.parse(p.publishedAt) + 60000 - Date.now(); if (wait0 > 75000) continue; if (wait0 > 0) await new Promise((r) => setTimeout(r, wait0));
       let ok = 0; for (const l of p.thread.lessons.slice(p.thread.posted || 0)) {
-        // owner, 21 Dec: Facebook sorts top level comments by relevance, so the points came out of order (point 1 showed at 3, 4 or 5).
-        // Point 1 is the one top level comment; every later point is a reply under it, and replies always show oldest first, in order.
-        const head = p.thread.headId; const target = head || (p.fb.videoId || p.fb.postId || p.fb.photoId);
-        const r = await graph(page, 'POST', `${target}/comments`, new URLSearchParams({ message: l }));
+        // owner, 22 Dec: every point is its own main comment (never replies under point 1); a longer gap keeps them in posting order
+        const r = await graph(page, 'POST', `${p.fb.videoId || p.fb.postId || p.fb.photoId}/comments`, new URLSearchParams({ message: l }));
         if (!r.ok) { p.thread.error = JSON.stringify(r.j.error || {}).slice(0, 160); break; }
-        if (!head && r.j && r.j.id) p.thread.headId = r.j.id;
-        ok++; p.thread.posted = (p.thread.posted || 0) + 1; await new Promise((r) => setTimeout(r, 2500));
+        ok++; p.thread.posted = (p.thread.posted || 0) + 1; await new Promise((r) => setTimeout(r, 20000));
       }
       if (p.thread.posted >= p.thread.lessons.length) { p.thread.done = true; p.firstComment = { thread: true, at: new Date().toISOString() }; }
       if (audit) audit(page.key, { event: 'thread_comments', id: p.id, posted: p.thread.posted || 0, of: p.thread.lessons.length, error: p.thread.error || null });
