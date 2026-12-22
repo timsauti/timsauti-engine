@@ -1,0 +1,29 @@
+name: elimu-papers
+# Writes one revision paper per Sauti ya Elimu subject with the free Gemini keys (owner, 22 Dec 2026). Resumes each run.
+on:
+  workflow_dispatch:
+  schedule: [{ cron: '50 * * * *' }, { cron: '6 8 * * *' }]
+concurrency: { group: elimu-papers, cancel-in-progress: false }
+permissions: { contents: read, actions: write }
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - env: { VAULT_TOKEN: '${{ secrets.VAULT_TOKEN }}' }
+        run: git clone -q --depth 1 "https://x-access-token:${VAULT_TOKEN}@github.com/timsauti/timsauti-agent.git" vault
+      - env: { KEY_A: '${{ secrets.GEMINI_OPPDESK_KEY }}', KEY_C: '${{ secrets.ELIMU_KEY_1 }}', KEY_D: '${{ secrets.ELIMU_KEY_2 }}', KEY_E: '${{ secrets.ELIMU_KEY_3 }}', BUDGET_MIN: '48' }
+        run: node tools/elimu-paper.mjs
+      - if: always()
+        run: |
+          cd vault && git config user.name timsauti-bot && git config user.email bot@timsauti.local
+          git add data/elimu/papers && (git diff --cached --quiet || (git commit -qm "Elimu papers: progress" && for i in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 5; done))
+      - name: Keep going while papers are being written
+        if: always()
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          w=$(node -e "try{const s=require('./vault/data/elimu/papers/status.json');const left=s.left>0;console.log(left&&s.wrote_this_run>0?'yes':'no')}catch{console.log('no')}")
+          echo "continue: $w"; if [ "$w" = yes ]; then gh workflow run elimu-papers.yml --ref main; fi
