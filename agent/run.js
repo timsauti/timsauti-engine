@@ -352,10 +352,15 @@ Look ONLY at this photograph. Would a reader looking at it with the headline fee
 4 = it shows exactly the same kind of thing the story is about, in a Kenyan setting (a court building for a court case, a police vehicle or officers for an arrest, a maize field for a maize pest, a matatu or road for a road story, a hospital for a health story), with nothing that contradicts the story.
 3 = it shows a closely related scene or subject clearly in Kenya or Africa (a Kenyan market for a market story, Kenyan police officers for a police service story, a Kenyan school for an education story) and nothing in it contradicts the story. A scene clearly outside Africa (foreign police, a foreign city) scores 2.
 2 or 1 = it shows something else (a campus for a sick child, a bush fire for a gun arrest, a skyline for farming), or it could mislead.
-Also 1 if it shows a different named person than the story is about. Return JSON {"score":1-5,"shows":"what the photo shows, in a few words","why":"few words"}`,
+Also 1 if it shows a different named person than the story is about.
+Also 1 for a generic stock or studio picture of a model posing as a profession (a doctor in a white coat, a businessman, a nurse, a farmer on a plain background): it is never this story.
+A title is not a job: "Dr" in Kenyan news is often an academic title (a lecturer or PhD holder), so never accept a medical picture unless the story itself says the person worked in health care.${(s.people || []).length ? `
+The story is about these people: ${s.people.join(', ')}. For a court, crime or political story about named people, only 5 (those people, or that court hearing) or 4 (a Kenyan court room or court building) is acceptable.` : ''}
+Return JSON {"score":1-5,"shows":"what the photo shows, in a few words","why":"few words"}`,
       audio: { mime: 'image/jpeg', data: b64 } });
     const sc = Number(v && v.score) || 0;
-    return { ok: sc >= (stock ? 4 : 3), score: sc,   // owner, 11 Dec 2026: a closely related photo (a market for a market story) is fine; only unrelated or misleading ones are refused
+    const web = /[\\/]a_/.test(s.photo);   // owner, 22 Dec 2026 (a stock doctor for Dr Victoria Mutiso, who was not a medic): a picture found on the web needs 4 or more too
+    return { ok: sc >= (stock || web ? 4 : 3), score: sc,   // owner, 11 Dec 2026: a closely related photo (a market for a market story) is fine; only unrelated or misleading ones are refused
       why: String((v && (v.shows + ': ' + v.why)) || '').slice(0, 160) };
   } catch (e) { return { ok: false, score: 0, why: 'photo test could not run' }; }
 }
