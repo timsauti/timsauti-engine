@@ -408,7 +408,7 @@ FAIL it if ANY of these is true:
 9. Any name, title, role, number, place or date in the post or on the poster differs from the SOURCE ARTICLE below, or the post states something the source does not say.
 10. The photo is a generic stock or studio picture (a model posing), or it shows the person in a role or profession the source does not give them (for example a medical picture for someone called "Dr" who is a lecturer). A related photo is acceptable only for places, things and events, never as a stand in for a named person.
 11. It breaks any of the OWNER RULES below.
-${OWNER_RULES ? 'OWNER RULES:\n' + OWNER_RULES + '\n' : ''}${post.facts ? 'SOURCE ARTICLE (the facts to check against):\n' + String(post.facts).slice(0, 2500) + '\n' : ''}POST TEXT:
+${OWNER_RULES ? 'OWNER RULES:\n' + OWNER_RULES + '\n' : ''}${post.facts ? 'SOURCE ARTICLE (the facts to check against):\n' + String(post.facts).slice(0, 6000) + '\n' : ''}POST TEXT:
 <<<${cap.slice(0, 3500)}>>>
 Return JSON: {"pass":true|false,"problems":["short reason for each failure"]}`, audio: { mime: 'image/png', data: img } });
     // our own small "Photo: outlet" credit is required; the editor sometimes mistakes it for another outlet's watermark
