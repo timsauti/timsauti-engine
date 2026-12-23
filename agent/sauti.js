@@ -719,7 +719,7 @@ Return JSON: {"label":"${feature ? 'FEATURE' : 'BREAKING only if this is a sudde
           || await storyPhoto(it, others, dir, gemini, story, !!p.sensitive) || lead
           || await commonsPhoto(clean(d.image_query || ''), dir, gemini, story);
       }
-      news.push({ key: it.key, kind: 'news', status: auto ? 'APPROVED' : 'SKIPPED_UNTRUSTED', auto, sensitive: !!p.sensitive, local: it.local, at: new Date().toISOString(), title: it.title, sourceName: it.source || it.feed, sourceLink: it.link,
+      news.push({ key: it.key, kind: 'news', status: auto ? 'APPROVED' : 'SKIPPED_UNTRUSTED', auto, sensitive: !!p.sensitive, facts: String(text || '').slice(0, 2500) || undefined, local: it.local, at: new Date().toISOString(), title: it.title, sourceName: it.source || it.feed, sourceLink: it.link,
         label: breaking(fresh3h(it, clean(d.label || 'NEWS'))).label, card: story, caption: breaking(fresh3h(it, clean(d.label || 'NEWS')), clean(d.caption || '')).caption, heat: it.heat || undefined, people: people.length >= 2 ? people : undefined, photo: photo ? path.relative(path.join(dir, '..', '..'), photo.file) : null, photoCredit: photo ? photo.credit : '', photoWide: photo && photo.wide ? photo.wide : null });
       n++;
     } catch (e) {}

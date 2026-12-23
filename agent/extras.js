@@ -203,10 +203,11 @@ async function processTelegram(ctx) {
             else { c.status = 'FAILED'; c.error = mask(JSON.stringify(r.j.error || r.j)).slice(0, 200); await tg.answer(q.id, 'Could not reply'); await tg.send('Could not post that reply: ' + c.error); }
           }
           saveComments(dataDir(pk), store);
-        } else if (act === 'b' || act === 'u') {
+        } else if (act === 'b' || act === 'u' || act === 'a') {
           const posts = loadPosts(pk); const p = posts.find((x) => x.id === id);
           if (!p) { await tg.answer(q.id, 'Not found'); continue; }
-          if (act === 'b' && (p.status === 'READY' || p.status === 'HELD')) { p.status = 'BLOCKED'; audit(pk, { event: 'blocked_by_owner', id }); await tg.answer(q.id, 'Blocked'); await tg.done(q.message.message_id, 'Blocked (tap to undo is below)'); await tg.send('Blocked: ' + String(p.headline).slice(0, 80) + '. The agent will write a replacement.', [[['Undo', 'u|' + pk + '|' + id]]]); }
+          if (act === 'a' && p.status === 'AWAITING_OWNER') { p.status = 'READY'; p.ownerApproved = true; p.scheduledAt = new Date().toISOString(); audit(pk, { event: 'approved_by_owner', id }); await tg.answer(q.id, 'Approved'); await tg.done(q.message.message_id, 'Approved: it goes out on the next run'); }
+          else if (act === 'b' && (p.status === 'READY' || p.status === 'HELD' || p.status === 'AWAITING_OWNER')) { p.status = 'BLOCKED'; audit(pk, { event: 'blocked_by_owner', id }); await tg.answer(q.id, 'Blocked'); await tg.done(q.message.message_id, 'Blocked (tap to undo is below)'); await tg.send('Blocked: ' + String(p.headline).slice(0, 80) + '. The agent will write a replacement.', [[['Undo', 'u|' + pk + '|' + id]]]); }
           else if (act === 'u' && p.status === 'BLOCKED') { p.status = 'READY'; audit(pk, { event: 'unblocked_by_owner', id }); await tg.answer(q.id, 'Back on'); await tg.done(q.message.message_id, 'Back on the schedule'); }
           else await tg.answer(q.id, p.status === 'PUBLISHED' ? 'Already posted' : 'Nothing to change');
           savePosts(pk, posts);

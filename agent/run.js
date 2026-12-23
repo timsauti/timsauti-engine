@@ -58,6 +58,7 @@ const pick = (a) => a[Math.floor(Math.random() * a.length)];
 // ---------- text rules ----------
 const BANNED = /\b(testament|whether|game[- ]?changer|unlock the power|delve|dive in|buckle up|revolutionise|supercharge|are you ready|in today's fast[- ]paced world)\b/i;
 // common Kiswahili and Sheng words: the owner wants English only (1 Nov 2026)
+const OWNER_RULES = (() => { try { return fs.readFileSync(path.join(__dirname, 'owner-rules.md'), 'utf8'); } catch (e) { return ''; } })();   // owner, 23 Dec 2026: every correction he made, read by the editor before each post
 const SWAHILI = /\b(mambo|vipi|habari|wasee|wakenya|sana|hii|hiyo|yetu|yenu|karibu|asante|twende|pole pole|jameni|sasa|niaje|ndio|hapana|kwa sababu|mtaa|utueleze|tukusikie|zenu|chini|uko|mko|wapi|leo|jana|kesho|watu|mama mboga)\b/i;
 function clean(s) {
   return String(s || '')
@@ -289,7 +290,7 @@ Return JSON: {"topic":"short topic","card":"the debate question for the poster, 
   const src = item || own;
   const caption = clean(src.caption || '');
   const post = { id: 'p_' + Date.now().toString(36) + crypto.randomBytes(2).toString('hex'), page: 'sauti', category: real, topic: item ? (item.title || item.text || '').slice(0, 120) : own.topic, headline: clean(src.card || caption.split('\n')[0]).slice(0, 160),
-    cardText: '', reference: '', caption, hashtags: [], scheduledAt: iso(slotAt), createdAt: iso(Date.now()), status: 'READY', fromNews: item ? item.key : undefined, source: (item && item.sourceLink) || (own && own.source) || undefined,
+    cardText: '', reference: '', caption, hashtags: [], scheduledAt: iso(slotAt), createdAt: iso(Date.now()), status: 'READY', fromNews: item ? item.key : undefined, source: (item && item.sourceLink) || (own && own.source) || undefined, facts: (item && item.facts) || undefined, sensitive: (item && item.sensitive) || undefined,
     sauti: { label: src.label, card: src.card, sub: src.sub || '', highlight: !!src.highlight, photoHint: (own && own.photoHint) || undefined, photo: item && item.photo ? item.photo : (own && own.photo) || null, credit: (item && item.photoCredit) || (own && own.photoCredit) || '', wide: (item && item.photoWide) || (own && own.photoWide) || null } };
   if (caption.length < 60 || BANNED.test(caption) || SWAHILI.test(caption)) { post.status = 'REJECTED'; post.reasons = [caption.length < 60 ? 'too_short' : SWAHILI.test(caption) ? 'kiswahili' : 'banned_word']; return post; }
   if (posts.slice(-80).some((p) => p.headline && p.headline.toLowerCase() === post.headline.toLowerCase())) { post.status = 'REJECTED'; post.reasons = ['duplicate']; return post; }
@@ -404,7 +405,10 @@ FAIL it if ANY of these is true:
 6. It accuses a named person, family, business or group of wrongdoing without saying an official body confirmed it.
 8. It explicitly asks readers to comment, like, share, tag or type something (engagement bait), with words such as "comment", "drop", "tell us below", "share", "tag", "type". A question on the poster or at the end of the text (for example "Which market in Makueni has the best prices?") is NOT engagement bait and is fine, because it does not tell anyone to comment; never fail a post for asking a plain question, and neither is telling readers where the lessons of a thread are ("The 9 lessons are in the comments.").
 7. It contains Kiswahili or Sheng (a closing line in Kikamba written by the Page owner is allowed), emojis, or spelling and grammar mistakes.
-POST TEXT:
+9. Any name, title, role, number, place or date in the post or on the poster differs from the SOURCE ARTICLE below, or the post states something the source does not say.
+10. The photo is a generic stock or studio picture (a model posing), or it shows the person in a role or profession the source does not give them (for example a medical picture for someone called "Dr" who is a lecturer). A related photo is acceptable only for places, things and events, never as a stand in for a named person.
+11. It breaks any of the OWNER RULES below.
+${OWNER_RULES ? 'OWNER RULES:\n' + OWNER_RULES + '\n' : ''}${post.facts ? 'SOURCE ARTICLE (the facts to check against):\n' + String(post.facts).slice(0, 2500) + '\n' : ''}POST TEXT:
 <<<${cap.slice(0, 3500)}>>>
 Return JSON: {"pass":true|false,"problems":["short reason for each failure"]}`, audio: { mime: 'image/png', data: img } });
     // our own small "Photo: outlet" credit is required; the editor sometimes mistakes it for another outlet's watermark
@@ -432,7 +436,7 @@ async function sautiNewsNow(page, posts, notes) {
     if (when > Date.now() + 100 * 60000) break;   // enough already booked ahead (about the longest gap between GitHub runs)
     const item = SAUTI.takeApproved(dataDir('sauti'), ['tip', 'news'], urgentOnly || doneToday + (i - booked) >= allowedNow); if (!item) break;
     const post = { id: 'p_' + Date.now().toString(36) + crypto.randomBytes(2).toString('hex'), page: 'sauti', category: 'N', topic: (item.title || item.text || '').slice(0, 120), headline: clean(item.card || '').slice(0, 160),
-      cardText: '', reference: '', caption: clean(item.caption || ''), hashtags: [], scheduledAt: iso(when), createdAt: iso(Date.now()), status: 'PUBLISHING', fromNews: item.key, heat: item.heat || undefined, auto: true, source: item.sourceLink, previewed: true,
+      cardText: '', reference: '', caption: clean(item.caption || ''), hashtags: [], scheduledAt: iso(when), createdAt: iso(Date.now()), status: 'PUBLISHING', fromNews: item.key, heat: item.heat || undefined, auto: true, source: item.sourceLink, previewed: true, facts: item.facts || undefined, sensitive: !!item.sensitive || undefined,
       sauti: { label: item.label, card: item.card, sub: '', people: item.people || undefined, photo: item.photo || null, credit: item.photoCredit || '', wide: item.photoWide || null } };
     await leadPhoto(post);   // owner, 13 Dec: a story about a named person carries THAT person's photo, found in the news when the bank has none
     post.image = design(page, post, posts); posts.push(post); save(page.key, posts);
@@ -499,6 +503,12 @@ async function sautiNewsNow(page, posts, notes) {
       }
     }
     if (!qc.pass) { post.status = 'REJECTED_QC'; post.qc = qc.problems; audit('sauti', { event: 'rejected_by_final_check', id: post.id, problems: qc.problems }); save(page.key, posts); if (++rejects <= 6) i--; continue; }
+    // owner, 23 Dec 2026: crime, court, death, children and political stories wait for his Approve tap on Telegram; nothing sensitive posts on its own
+    if (post.sensitive && !post.ownerApproved) {
+      post.status = 'AWAITING_OWNER'; post.askedAt = iso(Date.now());
+      const sent = await X.tgPhoto(path.join(ROOT, post.image.file), 'SENSITIVE STORY for Sauti Media. Approve to post it now, or Block.\n\n' + String(post.caption).slice(0, 900), [[['Approve', 'a|sauti|' + post.id], ['Block', 'b|sauti|' + post.id]]]).catch(() => null);
+      audit('sauti', { event: sent ? 'awaiting_owner' : 'awaiting_owner_not_sent', id: post.id }); save(page.key, posts); continue;
+    }
     try {
       let r = null;
       const reelsToday = posts.filter((p) => p.fromNews && p.fb && p.fb.kind === 'reel' && eatDate(Date.parse(p.publishedAt)) === eatDate(Date.now())).length;
@@ -772,6 +782,7 @@ async function runPage(page) {
   // a READY record with no valid time (a hand made one) would stop the whole run: it is set aside instead (14 Nov, no posts for hours)
   for (const p of posts) if (p.status === 'READY' && !(p.scheduledAt && Date.parse(p.scheduledAt))) { if (p.bookAt && Date.parse(p.bookAt)) p.scheduledAt = p.bookAt; else { p.status = 'SET_ASIDE'; audit(page.key, { event: 'set_aside_no_time', id: p.id }); } }
   for (const p of posts) if (p.status === 'READY' && Date.parse(p.scheduledAt) < NOW - 3 * 3600000) { p.status = 'MISSED'; audit(page.key, { event: 'missed', id: p.id }); }
+  for (const p of posts) if (p.status === 'AWAITING_OWNER' && Date.parse(p.askedAt) < NOW - 8 * 3600000) { p.status = 'EXPIRED_NO_ANSWER'; audit(page.key, { event: 'expired_no_owner_answer', id: p.id }); }
   // a Page on an every second day plan: posts already written for a rest day, or for a dropped time, are withdrawn (the owner's own posts stay)
   if (page.everyDays) for (const p of posts) if (p.status === 'READY' && !p.owner && p.scheduledAt) { const d0 = eatDate(Date.parse(p.scheduledAt)); if (!slotsFor(page, d0).some(([hm]) => slotTime(d0, hm) === Date.parse(p.scheduledAt))) { p.status = 'CANCELLED'; p.reasons = ['one_post_in_two_days']; audit(page.key, { event: 'cancelled_new_plan', id: p.id }); } }
   let postedThisRun = false;
@@ -783,6 +794,11 @@ async function runPage(page) {
     if (page.minGapMin) { const last = posts.filter((p) => p.publishedAt).map((p) => Date.parse(p.publishedAt)).sort((a, b) => b - a)[0]; if (last && Date.now() - last < page.minGapMin * 60000) return; }
     const today = eatDate(Date.now());
     if (!due.owner && posts.filter((p) => p.status === 'PUBLISHED' && p.publishedAt && eatDate(Date.parse(p.publishedAt)) === today).length >= (page.dailyMax || slotsFor(page, today).length)) { due.status = 'CANCELLED'; due.reasons = ['daily_limit']; audit(page.key, { event: 'cancelled_daily_limit', id: due.id }); save(page.key, posts); return; }
+    if (due.sensitive && !due.owner && !due.ownerApproved && !DRY) {   // owner, 23 Dec 2026: sensitive stories wait for his Approve tap
+      due.status = 'AWAITING_OWNER'; due.askedAt = iso(Date.now());
+      const sent = await X.tgPhoto(path.join(ROOT, due.image.file), 'SENSITIVE STORY for ' + page.name + '. Approve to post it now, or Block.\n\n' + String(due.caption).slice(0, 900), [[['Approve', 'a|' + page.key + '|' + due.id], ['Block', 'b|' + page.key + '|' + due.id]]]).catch(() => null);
+      audit(page.key, { event: sent ? 'awaiting_owner' : 'awaiting_owner_not_sent', id: due.id }); save(page.key, posts); return;
+    }
     postedThisRun = true;
     // Test (2 to 8 Nov, the owner agreed): one Timothy Makasa post a day goes to his Telegram to post by hand, rotating 6am, 12pm, 7pm
     if (page.key === 'makasa' && !DRY && !due.owner && manualTestSlot(page, due)) {
