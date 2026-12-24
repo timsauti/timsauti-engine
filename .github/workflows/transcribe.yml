@@ -1,0 +1,21 @@
+name: transcribe
+# Transcribes an audio file stored in the vault (for reel captions). Run by hand with the file path.
+on:
+  workflow_dispatch:
+    inputs:
+      file: { description: 'audio path inside the vault', required: true }
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Vault
+        env: { VAULT_TOKEN: '${{ secrets.VAULT_TOKEN }}' }
+        run: git clone -q --depth 1 "https://x-access-token:${VAULT_TOKEN}@github.com/timsauti/timsauti-agent.git" vault
+      - run: pip install -q faster-whisper
+      - run: python tools/transcribe.py "vault/${{ inputs.file }}"
+      - name: Save
+        run: |
+          cd vault && git config user.name timsauti-bot && git config user.email bot@timsauti.local
+          git add "${{ inputs.file }}.json" && git commit -qm "Transcript" && for i in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 5; done
