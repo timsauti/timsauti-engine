@@ -3,6 +3,7 @@
 const { chromium } = require('playwright');
 (async () => {
   const b = await chromium.launch(); const pg = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3 });   // one page, opened at the home first, as the live check does
+  pg.on('pageerror', (e) => console.log('PAGE ERROR ' + String(e.message).slice(0, 300))); pg.on('console', (m) => { if (m.type() === 'error') console.log('CONSOLE ' + m.text().slice(0, 300)); });
   await pg.goto('https://technapesa.co.ke/elimu/', { waitUntil: 'networkidle', timeout: 45000 }).catch(() => {}); await pg.waitForTimeout(3000);
   for (const spec of (process.env.SHOTS || '').split(';').map((s) => s.trim()).filter(Boolean)) {
     const i = spec.indexOf('='); const name = spec.slice(0, i).trim(), rest = spec.slice(i + 1);
