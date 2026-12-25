@@ -1,4 +1,4 @@
-// Phone screenshots of sautiyaelimu.co.ke pages for marketing posters (owner, 25 Dec 2026).
+// Phone screenshots of Sauti ya Elimu pages (served at technapesa.co.ke/elimu, the same app the live check uses) for marketing posters (owner, 25 Dec 2026).
 // SHOTS="name=path[|text to wait for][|scroll px]; ..."  ->  shots/<name>.png at 390x844, 3x.
 const { chromium } = require('playwright');
 (async () => {
@@ -7,7 +7,7 @@ const { chromium } = require('playwright');
     const [name, rest] = spec.split('='); const [p, click, scroll] = rest.split('|');
     const pg = await ctx.newPage();
     try {
-      await pg.goto('https://sautiyaelimu.co.ke' + p, { waitUntil: 'networkidle', timeout: 45000 }); await pg.waitForTimeout(7000);
+      await pg.goto('https://technapesa.co.ke' + p, { waitUntil: 'networkidle', timeout: 45000 }); await pg.waitForTimeout(7000);
       if (click) { const el = pg.locator(`text=${click}`).first(); await el.waitFor({ state: 'visible', timeout: 40000 }); await el.evaluate((n) => { const y = n.getBoundingClientRect().top + window.scrollY - 140; window.scrollTo(0, Math.max(0, y)); }); await pg.waitForTimeout(1500); }
       if (scroll) { await pg.evaluate((y) => window.scrollTo(0, y), Number(scroll)); await pg.waitForTimeout(800); }
       await pg.screenshot({ path: `shots/${name}.png` }); console.log('ok', name);
