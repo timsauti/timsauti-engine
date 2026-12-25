@@ -484,5 +484,32 @@ const audit = (o) => fs.appendFileSync(path.join(ROOT, 'data', PAGE, 'audit.json
     const pi = await get(`${page.pageId}?fields=name,followers_count,fan_count`); out.page = pi.ok ? pi.j : mask(JSON.stringify(pi.j.error)).slice(0, 200);
     console.log(JSON.stringify(out));
     audit({ event: 'probe', out });
+  } else if (ACTION === 'getcomments') {
+    // read only: TARGET = Facebook post id. Saves every top level comment, and whether the Page already replied, to data/<page>/replies/<post>.json
+    const out = []; let url = `${TARGET}/comments?filter=toplevel&order=chronological&limit=100&fields=id,message,from{id,name},created_time,attachment{type},comments.limit(25){from{id}}`;
+    for (let i = 0; i < 60 && url; i++) {
+      const r = await fetch(url.startsWith('http') ? url : `https://graph.facebook.com/${GV}/${url}`, { headers: auth, signal: AbortSignal.timeout(60000) });
+      const j = await r.json().catch(() => ({})); if (!r.ok) { console.log('error ' + mask(JSON.stringify(j.error)).slice(0, 300)); break; }
+      for (const c of j.data || []) out.push({ id: c.id, name: c.from ? c.from.name : '', msg: String(c.message || ''), att: c.attachment ? c.attachment.type : null, at: c.created_time, pageReplied: !!(c.comments && c.comments.data || []).find((x) => x.from && x.from.id === page.pageId) });
+      url = j.paging && j.paging.next ? j.paging.next.replace(/access_token=[^&]+&?/, '') : null;
+    }
+    fs.mkdirSync(path.join(ROOT, 'data', PAGE, 'replies'), { recursive: true });
+    fs.writeFileSync(path.join(ROOT, 'data', PAGE, 'replies', TARGET + '.json'), JSON.stringify(out, null, 1));
+    console.log('comments saved ' + out.length + ', already replied ' + out.filter((x) => x.pageReplied).length);
+  } else if (ACTION === 'replyall') {
+    // TARGET = Facebook post id. Posts the owner approved replies in data/<page>/replies/<post>.plan.json ([{id, reply}]) as the Page, one every 15 to 25 seconds, up to 30 a run; marks each done; stops at the first refusal
+    const f = path.join(ROOT, 'data', PAGE, 'replies', TARGET + '.plan.json'); const plan = JSON.parse(fs.readFileSync(f, 'utf8')); let n = 0, err = null;
+    for (const c of plan) {
+      if (c.done || !c.reply) continue; if (n >= 30) break;
+      const r = await fetch(`https://graph.facebook.com/${GV}/${c.id}/comments`, { method: 'POST', headers: auth, body: new URLSearchParams({ message: c.reply }), signal: AbortSignal.timeout(30000) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { err = mask(JSON.stringify(j.error)).slice(0, 300); c.error = err; break; }
+      c.done = new Date().toISOString(); c.replyId = j.id; n++;
+      fs.writeFileSync(f, JSON.stringify(plan, null, 1));
+      await new Promise((res) => setTimeout(res, 15000 + Math.floor(Math.random() * 10000)));
+    }
+    fs.writeFileSync(f, JSON.stringify(plan, null, 1));
+    audit({ event: 'replyall', target: TARGET, posted: n, left: plan.filter((c) => !c.done && c.reply).length, error: err });
+    console.log('replied ' + n + ', left ' + plan.filter((c) => !c.done && c.reply).length + (err ? ', stopped: ' + err : ''));
   } else { console.log('Unknown action'); process.exit(1); }
 })();
