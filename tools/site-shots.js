@@ -1,5 +1,5 @@
 // Phone screenshots of sautiyaelimu.co.ke pages for marketing posters (owner, 25 Dec 2026).
-// SHOTS="name=path[|click text][|scroll px]; ..."  ->  shots/<name>.png at 390x844, 3x.
+// SHOTS="name=path[|text to wait for][|scroll px]; ..."  ->  shots/<name>.png at 390x844, 3x.
 const { chromium } = require('playwright');
 (async () => {
   const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
@@ -8,7 +8,7 @@ const { chromium } = require('playwright');
     const pg = await ctx.newPage();
     try {
       await pg.goto('https://sautiyaelimu.co.ke' + p, { waitUntil: 'networkidle', timeout: 45000 }); await pg.waitForTimeout(7000);
-      if (click) { await pg.click(`text=${click}`, { timeout: 15000 }); await pg.waitForTimeout(3000); }
+      if (click) { await pg.waitForSelector(`text=${click}`, { timeout: 40000 }); await pg.waitForTimeout(1500); }
       if (scroll) { await pg.evaluate((y) => window.scrollTo(0, y), Number(scroll)); await pg.waitForTimeout(800); }
       await pg.screenshot({ path: `shots/${name}.png` }); console.log('ok', name);
     } catch (e) { console.log('fail', name, e.message.slice(0, 120)); }
