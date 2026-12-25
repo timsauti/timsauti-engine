@@ -1,0 +1,25 @@
+name: site-shots
+# Phone screenshots of Sauti ya Elimu pages for marketing posters; saved to the vault under data/elimu/shots/<label>.
+on:
+  workflow_dispatch:
+    inputs:
+      shots: { description: 'name=path[|click][|scroll]; ...', required: true }
+      label: { description: 'folder name', required: true }
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: mkdir -p shots && npm i --no-save playwright@1.49.1 && npx playwright install --with-deps chromium
+      - run: node tools/site-shots.js
+        env: { SHOTS: '${{ inputs.shots }}' }
+      - name: Save
+        env: { VAULT_TOKEN: '${{ secrets.VAULT_TOKEN }}' }
+        run: |
+          git clone -q --depth 1 "https://x-access-token:${VAULT_TOKEN}@github.com/timsauti/timsauti-agent.git" vault
+          mkdir -p "vault/data/elimu/shots/${{ inputs.label }}" && cp shots/*.png "vault/data/elimu/shots/${{ inputs.label }}/" || true
+          cd vault && git config user.name timsauti-bot && git config user.email bot@timsauti.local
+          git add -A data/elimu/shots && (git diff --cached --quiet || git commit -q -m "Site screenshots") && for i in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 5; done
