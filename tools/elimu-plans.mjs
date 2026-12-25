@@ -80,7 +80,7 @@ const P = (t, o = {}) => new D.Paragraph({ children: [B(t, o)], spacing: { after
 const cell = (content, o = {}) => new D.TableCell({ children: (Array.isArray(content) ? content : [content]).map((c) => (typeof c === 'string' ? P(c, o) : c)), shading: o.fill ? { fill: o.fill } : undefined, width: o.w ? { size: o.w, type: D.WidthType.PERCENTAGE } : undefined, columnSpan: o.span });
 const TEAL = '0B5E55', GOLD = 'E0B23A';
 const brand = (s, what) => ({ headers: { default: new D.Header({ children: [new D.Paragraph({ alignment: D.AlignmentType.RIGHT, children: [B('Sauti ya Elimu  |  sautiyaelimu.co.ke', { color: TEAL, bold: true, size: 16 })] })] }) },
-  footers: { default: new D.Footer({ children: [new D.Paragraph({ alignment: D.AlignmentType.CENTER, children: [B(`${s.grade} ${s.name}  |  ${what}  |  Free for teachers from Sauti ya Elimu. Written to the KICD curriculum designs; adapt to your class.`, { size: 14, color: '666666' })] })] }) } });
+  footers: { default: new D.Footer({ children: [new D.Paragraph({ alignment: D.AlignmentType.CENTER, children: [B(`${s.grade} ${s.name}  |  ${what}  |  Free for teachers from Sauti ya Elimu, powered by Timsauti. Written to the KICD curriculum designs; adapt to your class.`, { size: 14, color: '666666' })] })] }) } });
 
 function schemeDoc(s, items) {
   const per = perWeek(s); const sections = []; let i = 0, left = items.length ? items[0].lessons : 0, done = 0;
