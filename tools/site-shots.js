@@ -7,7 +7,7 @@ const { chromium } = require('playwright');
     const [name, rest] = spec.split('='); const [p, click, scroll] = rest.split('|');
     const pg = await ctx.newPage();
     try {
-      await pg.goto('https://sautiyaelimu.co.ke' + p, { waitUntil: 'networkidle', timeout: 45000 }); await pg.waitForTimeout(2500);
+      await pg.goto('https://sautiyaelimu.co.ke' + p, { waitUntil: 'networkidle', timeout: 45000 }); await pg.waitForTimeout(7000);
       if (click) { await pg.click(`text=${click}`, { timeout: 15000 }); await pg.waitForTimeout(3000); }
       if (scroll) { await pg.evaluate((y) => window.scrollTo(0, y), Number(scroll)); await pg.waitForTimeout(800); }
       await pg.screenshot({ path: `shots/${name}.png` }); console.log('ok', name);
