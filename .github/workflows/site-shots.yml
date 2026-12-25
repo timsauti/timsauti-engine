@@ -20,6 +20,6 @@ jobs:
         env: { VAULT_TOKEN: '${{ secrets.VAULT_TOKEN }}' }
         run: |
           git clone -q --depth 1 "https://x-access-token:${VAULT_TOKEN}@github.com/timsauti/timsauti-agent.git" vault
-          mkdir -p "vault/data/elimu/shots/${{ inputs.label }}" && cp shots/*.png "vault/data/elimu/shots/${{ inputs.label }}/" || true
+          md5sum shots/*.png; mkdir -p "vault/data/elimu/shots/${{ inputs.label }}" && cp shots/*.png "vault/data/elimu/shots/${{ inputs.label }}/" || true
           cd vault && git config user.name timsauti-bot && git config user.email bot@timsauti.local
-          git add -A data/elimu/shots && (git diff --cached --quiet || git commit -q -m "Site screenshots") && for i in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 5; done
+          git add -A data/elimu/shots; git status --short | head; git commit -q -m "Site screenshots" || echo nothing-to-commit; for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done
