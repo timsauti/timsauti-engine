@@ -19,6 +19,6 @@ VOICE AND FACTS
 
 FORMAT
 12. No dashes, no emojis, no decorative symbols. Never the words "testament" or "whether". British English.
-13. Never ask readers to comment, like, share or tag. End with a natural, specific question instead.
+13. Never ask readers to comment, like, share or tag. A closing question is optional, only where it fits naturally; most posts end on a strong final line instead.
 14. Sauti ya Elimu posts never mention Timsauti or account sign up; the link goes in the first comment.
 15. Thread posts: every tip is its own main comment, in order, never replies under the first tip.

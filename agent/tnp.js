@@ -215,7 +215,7 @@ const PROMOS = [
 ];
 const SHARE_SYSTEM = `You write Facebook posts for the TECH na PESA Page (technology, money and business growth for Kenyans).
 Rules: British English only. Friendly, plain and specific. Use only the facts given; never invent prices, offers, reviews, numbers or claims.
-Never ask people to comment, like, share, tag or type anything. End with one natural, specific question. No emojis, no dashes of any kind, no bullet symbols, at most two hashtags at the end.
+Never ask people to comment, like, share, tag or type anything. A closing question is optional (owner, 25 Dec 2026: not every post must end with a question): use one only when it fits naturally, in about one post in three; otherwise end on a strong, clear final line. No emojis, no dashes of any kind, no bullet symbols, at most two hashtags at the end.
 Never use: testament, whether, game changer, unlock, delve, dive in, buckle up, revolutionise, supercharge, are you ready.
 The link is added under your text automatically; do not write a web address.
 Return JSON: {"caption":"40 to 90 words"}`;
@@ -311,7 +311,7 @@ const QUESTION_TOPICS = ['the first phone you ever owned', 'the best money lesso
   'working from home in Kenya', 'the one tech gadget you would buy next', 'how much data you use in a week', 'money habits you learnt from your parents',
   'a local business you love and why', 'what makes you trust an online seller', 'cash or M-PESA in your daily life', 'the job that will matter most in ten years'];
 const PAGE_RULES = `Rules: British English only. Friendly, plain and specific, written for ordinary Kenyans. No emojis, no dashes of any kind, no bullet symbols, no hashtags.
-Never ask people to comment, like, share, tag, type or vote. End with one natural, specific question.
+Never ask people to comment, like, share, tag, type or vote. A closing question is optional (owner, 25 Dec 2026: not every post must end with a question): use one only when it fits naturally, in about one post in three; otherwise end on a strong, clear final line.
 Never use: testament, whether, game changer, unlock, delve, dive in, buckle up, revolutionise, supercharge, are you ready.
 Never write a web address; the link is added in the first comment automatically.`;
 const sha = (s) => crypto.createHash('sha1').update(String(s)).digest('hex').slice(0, 16);
@@ -358,7 +358,7 @@ Return JSON: {"index": number}`, list);
       const w = await gemini(`You write news posts for the TECH na PESA Facebook Page. Rewrite the report below fully in your own words.
 Use ONLY facts in the report. Never add numbers, names, dates, prices, quotes or claims that are not in it. Keep figures exactly as given. Do not add background knowledge of your own.
 ${PAGE_RULES}
-Return JSON: {"caption":"80 to 150 words: what happened, why it matters to ordinary Kenyans, and a closing question","headline":"poster headline, at most 8 words","sub":"poster line, at most 14 words"}`,
+Return JSON: {"caption":"80 to 150 words: what happened, why it matters to ordinary Kenyans, and, only if it fits naturally, a closing question","headline":"poster headline, at most 8 words","sub":"poster line, at most 14 words"}`,
         `Source: ${it.source}\nTitle: ${it.title}\nReport: ${it.text}${feedback}`);
       const caption = clean(w.caption), headline = clean(w.headline).replace(/[.!]+$/, ''), sub = clean(w.sub || '');
       if (caption.length < 200 || !ok(caption + ' ' + headline + ' ' + sub) || /https?:\/\/|www\./i.test(caption)) continue;
