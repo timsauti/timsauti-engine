@@ -39,5 +39,5 @@ jobs:
         run: |
           cd vault
           git config user.name "timsauti-agent"; git config user.email "agent@users.noreply.github.com"
-          git add data/*/replies data/logs/replies.log; git diff --cached --quiet && exit 0; git commit -q -m "Page replies progress"
-          for i in 1 2 3 4; do git pull -q --rebase && git push -q && exit 0; sleep $((i*5)); done; exit 1
+          git add data/*/replies data/logs/replies.log; git diff --cached --quiet && exit 0; git commit -q -m "Page replies progress"; git checkout -- . 2>/dev/null; git clean -fdq 2>/dev/null
+          for i in 1 2 3 4; do git pull -q --rebase --autostash && git push -q && exit 0; sleep $((i*5)); done; exit 1
