@@ -511,5 +511,12 @@ const audit = (o) => fs.appendFileSync(path.join(ROOT, 'data', PAGE, 'audit.json
     fs.writeFileSync(f, JSON.stringify(plan, null, 1));
     audit({ event: 'replyall', target: TARGET, posted: n, left: plan.filter((c) => !c.done && c.reply).length, error: err });
     console.log('replied ' + n + ', left ' + plan.filter((c) => !c.done && c.reply).length + (err ? ', stopped: ' + err : ''));
+  } else if (ACTION === 'delete') {
+    // TARGET = Facebook post id, only on the owner's explicit request: removes the post from Facebook for good. Our own record is kept and marked DELETED.
+    const r = await fetch(`https://graph.facebook.com/${GV}/${TARGET}`, { method: 'DELETE', headers: auth, signal: AbortSignal.timeout(60000) });
+    const j = await r.json().catch(() => ({})); console.log('delete ' + r.status + ' ' + mask(JSON.stringify(j)).slice(0, 200));
+    const file = path.join(ROOT, 'data', PAGE, 'posts.json'); const posts = JSON.parse(fs.readFileSync(file, 'utf8')); const p = posts.find((x) => x.fb && x.fb.postId === TARGET);
+    if (r.ok && p) { p.status = 'DELETED'; p.deletedAt = new Date().toISOString(); fs.writeFileSync(file, JSON.stringify(posts, null, 1)); }
+    audit({ event: 'deleted_by_owner_request', target: TARGET, ok: r.ok }); process.exit(r.ok ? 0 : 1);
   } else { console.log('Unknown action'); process.exit(1); }
 })();
