@@ -70,8 +70,8 @@ async function planChunk(s, ls) {
 ${kis ? 'Write everything in standard Kiswahili.' : 'Write in clear British English.'} Use ONLY the content of these lessons from the learners' notes:
 ${ls.map((l) => `Lesson ${l.n}: ${l.t}. Objective: ${l.o}. Notes: ${l.b}`).join('\n')}
 For EACH lesson above return one entry, in the same order. Use the CBC strand and sub-strand names that match the lesson (the lesson title is normally the sub-strand). No dashes, never the words "whether" or "testament".
-Return JSON {"items":[{"n":1,"strand":"...","substrand":"...","lessons":3,"outcomes":["By the end of the sub-strand, the learner should be able to ...", "...", "..."],"kiq":"one key inquiry question","experiences":["learner centred activity", "...", "..."],"resources":["...","..."],"assessment":["oral questions","written exercise", "..."],"competencies":"core competencies developed","values":"values","pcis":"pertinent and contemporary issues","links":"links to other learning areas","plan":{"outcomes":["a) ...","b) ...","c) ..."],"organisation":"whole class, groups or pairs, and how","intro":"5 minutes: ...","steps":["Step 1 (10 minutes): ...","Step 2 (10 minutes): ...","Step 3 (10 minutes): ..."],"conclusion":"5 minutes: ...","extended":"extended activity at home or in the community"}}]}
-"lessons" is how many ${perWeek(s)} per week lessons this sub-strand needs (2 to 8).`, { temp: 0.4 });
+Return JSON {"items":[{"n":1,"strand":"...","substrand":"...","lessons":3,"focus":["what the learner should be able to do by the end of lesson 1, starting with a verb", "lesson 2 ...", "lesson 3 ..."],"outcomes":["identify ...", "...", "..."],"kiq":"one key inquiry question","experiences":["learner centred activity", "...", "..."],"resources":["...","..."],"assessment":["oral questions","written exercise", "..."],"competencies":"core competencies developed","values":"values","pcis":"pertinent and contemporary issues","links":"links to other learning areas","plan":{"outcomes":["a) ...","b) ...","c) ..."],"organisation":"whole class, groups or pairs, and how","intro":"5 minutes: ...","steps":["Step 1 (10 minutes): ...","Step 2 (10 minutes): ...","Step 3 (10 minutes): ..."],"conclusion":"5 minutes: ...","extended":"extended activity at home or in the community"}}]}
+"lessons" is how many lessons this sub-strand needs (2 to 8, with ${perWeek(s)} lessons a week); "focus" has exactly that many items, one per lesson, each different. "outcomes" are the sub-strand outcomes, each starting with a verb (no "By the end of" wording).`, { temp: 0.4 });
   return deep(r).items || [];
 }
 
@@ -85,13 +85,14 @@ const brand = (s, what) => ({ headers: { default: new D.Header({ children: [new 
 function schemeDoc(s, items) {
   const per = perWeek(s); const sections = []; let i = 0, left = items.length ? items[0].lessons : 0, done = 0;
   for (const [term, weeks] of TERMS) {
-    const head = ['Week', 'Lesson', 'Strand', 'Sub-strand', 'Specific learning outcomes', 'Key inquiry question', 'Learning experiences', 'Learning resources', 'Assessment', 'Reflection'];
-    const rows = [new D.TableRow({ tableHeader: true, children: head.map((h) => cell(h, { bold: true, color: 'FFFFFF', fill: TEAL, size: 16 })) })];
+    const head = ['Week', 'Lesson', 'Strand', 'Sub-strand', 'Specific learning outcomes', 'Key inquiry question', 'Learning experiences', 'Learning resources', 'Assessment', 'Reflection']; const W = [5, 5, 9, 11, 19, 11, 15, 10, 10, 5];
+    const rows = [new D.TableRow({ tableHeader: true, children: head.map((h, x) => cell(h, { bold: true, color: 'FFFFFF', fill: TEAL, size: 16, w: W[x] })) })];
     for (let w = 1; w <= weeks && i < items.length; w++) for (let l = 1; l <= per && i < items.length; l++) {
-      const it = items[i]; const first = left === it.lessons;
-      rows.push(new D.TableRow({ children: [cell(String(w)), cell(String(l)), cell(it.strand), cell(it.substrand),
-        cell(first ? it.outcomes : ['Continuation of ' + it.substrand]), cell(first ? it.kiq : ''), cell(first ? it.experiences : ['Practice and review activities']),
-        cell(first ? (it.resources || []).join(', ') : ''), cell(first ? (it.assessment || []).join(', ') : 'Exercises and observation'), cell('')] }));
+      const it = items[i]; const k = it.lessons - left; const first = k === 0; const f = (it.focus || [])[k] || (it.outcomes || [])[k % Math.max(1, (it.outcomes || []).length)] || it.substrand;
+      const c = (v, x) => cell(v, { w: W[x] });
+      rows.push(new D.TableRow({ children: [c(String(w), 0), c(String(l), 1), c(it.strand, 2), c(it.substrand + (it.lessons > 1 ? ` (${k + 1} of ${it.lessons})` : ''), 3),
+        c(['By the end of the lesson, the learner should be able to ' + f.replace(/^[A-Z]/, (m) => m.toLowerCase()).replace(/\.$/, '') + '.'], 4), c(first ? it.kiq : '', 5), c(first ? it.experiences : [(it.experiences || [])[k % Math.max(1, (it.experiences || []).length)] || 'Guided practice'], 6),
+        c(first ? (it.resources || []).join(', ') : '', 7), c(k === it.lessons - 1 ? (it.assessment || []).join(', ') : 'Oral questions, observation', 8), c('', 9)] }));
       if (--left === 0) { i++; left = i < items.length ? items[i].lessons : 0; }
     }
     if (rows.length > 1) sections.push({ properties: { page: { size: { orientation: D.PageOrientation.LANDSCAPE } } }, ...brand(s, 'Scheme of work'), children: [
@@ -109,7 +110,7 @@ function plansDoc(s, items) {
       new D.Table({ width: { size: 100, type: D.WidthType.PERCENTAGE }, rows: [
         row('School', ''), row('Grade and learning area', `${s.grade} ${s.name}`), row('Date and time', ''), row('Roll', 'Boys: ____   Girls: ____   Total: ____'),
         row('Strand', it.strand), row('Sub-strand', it.substrand),
-        row('Specific learning outcomes', ['By the end of the lesson, the learner should be able to:', ...(p.outcomes || [])]),
+        row('Specific learning outcomes', ['By the end of the lesson, the learner should be able to:', ...(p.outcomes || []).map((o) => String(o).replace(/^By the end of the (sub strand|sub-strand|lesson),? the learner should be able to:?\s*/i, ''))]),
         row('Key inquiry question', it.kiq), row('Learning resources', (it.resources || []).join(', ')), row('Organisation of learning', p.organisation || ''),
         row('Core competencies', it.competencies || ''), row('Values', it.values || ''), row('Pertinent and contemporary issues', it.pcis || ''), row('Link to other learning areas', it.links || ''),
         row('Introduction', p.intro || ''), row('Lesson development', p.steps || []), row('Conclusion', p.conclusion || ''), row('Extended activity', p.extended || ''),
@@ -129,7 +130,7 @@ for (const s of subjects) {
   if (status.done[s.slug] && !want.length) continue;
   try {
     log('planning', s.slug); const items = [];
-    for (let k = 0; k < s.lessons.length; k += 6) { const got = await planChunk(s, s.lessons.slice(k, k + 6)); if (got.length !== Math.min(6, s.lessons.length - k)) throw new Error('chunk returned ' + got.length); items.push(...got); }
+    for (let k = 0; k < s.lessons.length; k += 6) { const got = await planChunk(s, s.lessons.slice(k, k + 6)); if (got.length !== Math.min(6, s.lessons.length - k)) throw new Error('chunk returned ' + got.length); got.forEach((g, q) => { g.n = s.lessons[k + q].n; }); items.push(...got); }
     items.forEach((it) => { it.lessons = Math.max(2, Math.min(8, Number(it.lessons) || 3)); });
     const dir = path.join(ROOT, s.slug); fs.mkdirSync(dir, { recursive: true }); wr(path.join(dir, 'plan.json'), items);
     fs.writeFileSync(path.join(dir, 'scheme.docx'), await D.Packer.toBuffer(schemeDoc(s, items)));
