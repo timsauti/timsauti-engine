@@ -434,7 +434,7 @@ async function sautiNewsNow(page, posts, notes) {
     const lastNews = posts.filter((p) => p.fromNews && p.publishedAt && p.status === 'PUBLISHED').map((p) => Date.parse(p.publishedAt)).sort((a, b) => b - a)[0] || 0;
     const when = Math.max(Date.now(), lastNews + pace.gapMin * 60000);   // runs every 15 minutes, but stories stay at least gapMin apart
     if (when > Date.now() + 100 * 60000) break;   // enough already booked ahead (about the longest gap between GitHub runs)
-    const item = SAUTI.takeApproved(dataDir('sauti'), ['tip', 'news'], urgentOnly || doneToday + (i - booked) >= allowedNow); if (!item) break;
+    const item = SAUTI.takeApproved(dataDir('sauti'), ['tip', 'news'], urgentOnly || doneToday + (i - booked) >= allowedNow, h < 10); if (!item) break;
     const post = { id: 'p_' + Date.now().toString(36) + crypto.randomBytes(2).toString('hex'), page: 'sauti', category: 'N', topic: (item.title || item.text || '').slice(0, 120), headline: clean(item.card || '').slice(0, 160),
       cardText: '', reference: '', caption: clean(item.caption || ''), hashtags: [], scheduledAt: iso(when), createdAt: iso(Date.now()), status: 'PUBLISHING', fromNews: item.key, heat: item.heat || undefined, auto: true, source: item.sourceLink, previewed: true, facts: item.facts || undefined, sensitive: !!item.sensitive || undefined,
       sauti: { label: item.label, card: item.card, sub: '', people: item.people || undefined, photo: item.photo || null, credit: item.photoCredit || '', wide: item.photoWide || null } };

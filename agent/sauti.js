@@ -842,12 +842,12 @@ function decide(dir, key, approve) {
   return n.status;
 }
 // The oldest approved item still fresh enough (tips within 2 days, news within 30 hours)
-function takeApproved(dir, kinds, urgentOnly) {
+function takeApproved(dir, kinds, urgentOnly, holdStrong) {   // holdStrong (owner, 25 Dec): before 10am a strong story that is not urgent waits for the 10am to 1pm peak; urgent news still goes at once
   kinds = kinds || ['tip', 'news'];
   const file = path.join(dir, 'news.json'); let news = []; try { news = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { return null; }
   // tips from the owner, then breaking stories, then trending ones (most outlets first), then Ukambani stories, then the oldest (11 Nov: what the country is talking about goes first)
   const urgent = (x) => x.kind === 'tip' ? 3 : /^BREAKING/i.test(String(x.label || '')) ? 2 : (x.heat || 0) >= 4 ? 1 : 0;
-  const ok = news.filter((x) => x.status === 'APPROVED' && kinds.includes(x.kind) && (!urgentOnly || urgent(x)) && Date.now() - Date.parse(x.at) < (x.kind === 'tip' ? 48 : x.kind === 'profile' ? 240 : 14) * 3600000)
+  const ok = news.filter((x) => x.status === 'APPROVED' && kinds.includes(x.kind) && (!urgentOnly || urgent(x)) && !(holdStrong && !urgent(x) && (x.heat || 0) >= 3) && Date.now() - Date.parse(x.at) < (x.kind === 'tip' ? 48 : x.kind === 'profile' ? 240 : 14) * 3600000)
     .sort((a, b) => (urgent(b) - urgent(a)) || ((b.heat >= 3 ? b.heat : 0) - (a.heat >= 3 ? a.heat : 0)) || (b.local ? 1 : 0) - (a.local ? 1 : 0) || a.at.localeCompare(b.at))[0];
   if (!ok) return null;
   ok.status = 'USED'; fs.writeFileSync(file, JSON.stringify(news, null, 1));
