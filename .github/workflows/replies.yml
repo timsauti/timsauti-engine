@@ -1,0 +1,43 @@
+name: Page replies
+# Posts owner approved comment replies (data/<page>/replies/<post>.plan.json) slowly, so Facebook does not see a flood. Hourly until every plan is done (owner, 25 Dec 2026).
+on:
+  schedule: [ { cron: '40 * * * *' } ]
+  workflow_dispatch:
+concurrency: { group: replies, cancel-in-progress: false }
+permissions: { contents: read }
+jobs:
+  reply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - name: Open the private store
+        env: { VAULT_TOKEN: '${{ secrets.VAULT_TOKEN }}' }
+        run: |
+          git clone -q --depth 1 "https://x-access-token:${VAULT_TOKEN}@github.com/timsauti/timsauti-agent.git" vault
+          for p in data photos; do rm -rf "$p"; ln -s "$PWD/vault/$p" "$p"; done
+          mkdir -p vault/data/logs
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Reply
+        env:
+          ACTION: replyall
+          MAX: '90'
+          SAUTI_PAGE_TOKEN: ${{ secrets.SAUTI_PAGE_TOKEN }}
+          MAKASA_PAGE_TOKEN: ${{ secrets.MAKASA_PAGE_TOKEN }}
+          TIMSAUTI_PAGE_TOKEN: ${{ secrets.TIMSAUTI_PAGE_TOKEN }}
+          FB_USER_TOKEN: ${{ secrets.FB_USER_TOKEN }}
+        run: |
+          for f in vault/data/*/replies/*.plan.json; do
+            [ -e "$f" ] || continue
+            node -e "const p=require('./$f');process.exit(p.some(c=>c.reply&&!c.done&&!c.error)?0:1)" || continue
+            PAGE=$(echo "$f" | cut -d/ -f3) TARGET=$(basename "$f" .plan.json) node agent/manage.js >> vault/data/logs/replies.log 2>&1 || true
+            break
+          done
+      - name: Save records
+        if: always()
+        run: |
+          cd vault
+          git config user.name "timsauti-agent"; git config user.email "agent@users.noreply.github.com"
+          git add data/*/replies data/logs/replies.log; git diff --cached --quiet && exit 0; git commit -q -m "Page replies progress"
+          for i in 1 2 3 4; do git pull -q --rebase && git push -q && exit 0; sleep $((i*5)); done; exit 1

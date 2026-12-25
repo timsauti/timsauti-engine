@@ -500,7 +500,7 @@ const audit = (o) => fs.appendFileSync(path.join(ROOT, 'data', PAGE, 'audit.json
     // TARGET = Facebook post id. Posts the owner approved replies in data/<page>/replies/<post>.plan.json ([{id, reply}]) as the Page, one every 15 to 25 seconds, up to 30 a run; marks each done; stops at the first refusal
     const f = path.join(ROOT, 'data', PAGE, 'replies', TARGET + '.plan.json'); const plan = JSON.parse(fs.readFileSync(f, 'utf8')); let n = 0, err = null;
     for (const c of plan) {
-      if (c.done || !c.reply) continue; if (n >= 30) break;
+      if (c.done || !c.reply) continue; if (n >= Number(process.env.MAX || 30)) break;
       const r = await fetch(`https://graph.facebook.com/${GV}/${c.id}/comments`, { method: 'POST', headers: auth, body: new URLSearchParams({ message: c.reply }), signal: AbortSignal.timeout(30000) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { err = mask(JSON.stringify(j.error)).slice(0, 300); c.error = err; break; }
