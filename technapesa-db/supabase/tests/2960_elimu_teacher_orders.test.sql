@@ -28,3 +28,7 @@ select pg_temp.fails($$select public.elimu_teacher_order('teacher_word', 'grade-
 select pg_temp.fails($$select count(*) from public.elimu_teacher_orders$$, 'visitors cannot read orders');
 reset role;
 delete from public.elimu_teacher_orders where ref in (select p from t_o union select w from t_o union select s from t_o);
+-- staff sales view is for staff only
+set role anon;
+select pg_temp.fails($$select public.elimu_admin_teacher_sales()$$, 'visitors cannot see teacher sales');
+reset role;
