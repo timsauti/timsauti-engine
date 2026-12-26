@@ -506,7 +506,7 @@ const audit = (o) => fs.appendFileSync(path.join(ROOT, 'data', PAGE, 'audit.json
       if (!r.ok) { err = mask(JSON.stringify(j.error)).slice(0, 300); c.error = err; break; }
       c.done = new Date().toISOString(); c.replyId = j.id; n++;
       fs.writeFileSync(f, JSON.stringify(plan, null, 1));
-      await new Promise((res) => setTimeout(res, 15000 + Math.floor(Math.random() * 10000)));
+      await new Promise((res) => setTimeout(res, Number(process.env.GAP || 15000) + Math.floor(Math.random() * 6000)));
     }
     fs.writeFileSync(f, JSON.stringify(plan, null, 1));
     audit({ event: 'replyall', target: TARGET, posted: n, left: plan.filter((c) => !c.done && c.reply).length, error: err });

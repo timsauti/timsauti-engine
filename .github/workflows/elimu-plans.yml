@@ -5,10 +5,11 @@ on:
   workflow_dispatch:
     inputs:
       subjects: { description: 'subject slugs, comma separated (empty = all not yet done)', required: false, default: '' }
-concurrency: { group: elimu-plans, cancel-in-progress: false }
 permissions: { contents: read }
 jobs:
   run:
+    strategy: { fail-fast: false, matrix: { shard: [0, 1, 2, 3] } }
+    concurrency: { group: 'elimu-plans-${{ matrix.shard }}', cancel-in-progress: false }
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -18,9 +19,9 @@ jobs:
       - run: npm i --no-save docx@9
       - env: { VAULT_TOKEN: '${{ secrets.VAULT_TOKEN }}' }
         run: git clone -q --depth 1 "https://x-access-token:${VAULT_TOKEN}@github.com/timsauti/timsauti-agent.git" vault
-      - env: { KEY_A: '${{ secrets.GEMINI_OPPDESK_KEY }}', KEY_C: '${{ secrets.ELIMU_KEY_1 }}', KEY_D: '${{ secrets.ELIMU_KEY_2 }}', KEY_E: '${{ secrets.ELIMU_KEY_3 }}', BUDGET_MIN: '48', SUBJECTS: '${{ inputs.subjects }}' }
+      - env: { KEY_A: '${{ secrets.GEMINI_OPPDESK_KEY }}', KEY_C: '${{ secrets.ELIMU_KEY_1 }}', KEY_D: '${{ secrets.ELIMU_KEY_2 }}', KEY_E: '${{ secrets.ELIMU_KEY_3 }}', BUDGET_MIN: '48', SUBJECTS: '${{ inputs.subjects }}', SHARD: '${{ matrix.shard }}', SHARDS: '4' }
         run: node tools/elimu-plans.mjs
       - if: always()
         run: |
           cd vault && git config user.name timsauti-bot && git config user.email bot@timsauti.local
-          git add data/elimu/plans && (git diff --cached --quiet || (git commit -qm "Elimu plans: progress" && for i in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 5; done))
+          git add data/elimu/plans && (git diff --cached --quiet || (git commit -qm "Elimu plans: progress" && for i in 1 2 3; do git pull -q --rebase -X theirs && git push -q && break; sleep 5; done))

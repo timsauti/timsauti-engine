@@ -123,8 +123,11 @@ function plansDoc(s, items) {
 }
 
 const want = (process.env.SUBJECTS || '').split(',').map((x) => x.trim()).filter(Boolean);
-const subjects = rd(path.join(ROOT, 'subjects.json'), []).filter((s) => (!want.length && /^Grade /.test(s.grade)) || want.includes(s.slug));   // CBC grades only unless named
-const status = rd(path.join(ROOT, 'status.json'), { done: {} });
+const SHARD = Number(process.env.SHARD || 0), SHARDS = Number(process.env.SHARDS || 1);   // parallel jobs split the subjects (owner wants them done fast, 26 Dec)
+const subjects = rd(path.join(ROOT, 'subjects.json'), []).filter((s) => (!want.length && /^(Grade |Form 4)/.test(s.grade)) || want.includes(s.slug))   // CBC grades and the last 8-4-4 Form 4 class (owner, 26 Dec)
+  .filter((s) => want.length || !fs.existsSync(path.join(ROOT, s.slug, 'plan.json'))).filter((s, i) => i % SHARDS === SHARD);
+keyAt = SHARD;
+const STATUS = path.join(ROOT, SHARDS > 1 ? `status-${SHARD}.json` : 'status.json'); const status = rd(STATUS, { done: {} });
 for (const s of subjects) {
   if (Date.now() - T0 > BUDGET_MS) { log('budget used'); break; }
   if (status.done[s.slug] && !want.length) continue;
@@ -137,5 +140,5 @@ for (const s of subjects) {
     fs.writeFileSync(path.join(dir, 'lesson-plans.docx'), await D.Packer.toBuffer(plansDoc(s, items)));
     status.done[s.slug] = new Date().toISOString(); log('PLANS DONE', s.slug);
   } catch (e) { log('stopped:', s.slug, String(e.message).slice(0, 160)); if (e.message === 'QUOTA') break; }
-  wr(path.join(ROOT, 'status.json'), status);
+  wr(STATUS, status);
 }
