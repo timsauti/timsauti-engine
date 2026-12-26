@@ -1,10 +1,10 @@
 {
- "date": "2026-12-25",
- "usd": 129.96,
- "eur": 139.1,
- "gbp": 166.11,
- "ugx": 32.91,
- "tzs": 21.54,
+ "date": "2026-12-26",
+ "usd": 129.99,
+ "eur": 139.08,
+ "gbp": 166.24,
+ "ugx": 33,
+ "tzs": 21.58,
  "source": "ExchangeRate-API market rates",
  "url": "https://www.exchangerate-api.com"
 }
