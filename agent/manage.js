@@ -52,7 +52,11 @@ const audit = (o) => fs.appendFileSync(path.join(ROOT, 'data', PAGE, 'audit.json
     if (!r.ok) process.exit(1);
   } else if (ACTION === 'post') {
     const file = path.join(ROOT, 'data', PAGE, 'posts.json'); const posts = JSON.parse(fs.readFileSync(file, 'utf8'));
-    const p = posts.find((x) => x.id === String(TARGET).trim()); if (!p) { console.log('No such prepared post'); process.exit(1); }
+    let p = posts.find((x) => x.id === String(TARGET).trim());
+    // owner posts can also wait in their own file (data/<page>/owner/<id>.json), so a busy agent run saving posts.json cannot wipe them (26 Dec)
+    const own = path.join(ROOT, 'data', PAGE, 'owner', String(TARGET).trim() + '.json');
+    if (!p && fs.existsSync(own)) { p = JSON.parse(fs.readFileSync(own, 'utf8')); posts.push(p); fs.writeFileSync(file, JSON.stringify(posts, null, 1)); }
+    if (!p) { console.log('No such prepared post'); process.exit(1); }
     if (p.status === 'PUBLISHED') { console.log('Already published: ' + p.permalink); return; }
     if (Array.isArray(p.extra) && p.extra.length) {
       // owner, 12 Nov: a story can carry several photos. The poster goes first, then the owner's other photos, as one post.
