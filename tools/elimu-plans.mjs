@@ -123,7 +123,7 @@ function plansDoc(s, items) {
 }
 
 const want = (process.env.SUBJECTS || '').split(',').map((x) => x.trim()).filter(Boolean);
-const subjects = rd(path.join(ROOT, 'subjects.json'), []).filter((s) => !want.length || want.includes(s.slug));
+const subjects = rd(path.join(ROOT, 'subjects.json'), []).filter((s) => (!want.length && /^Grade /.test(s.grade)) || want.includes(s.slug));   // CBC grades only unless named
 const status = rd(path.join(ROOT, 'status.json'), { done: {} });
 for (const s of subjects) {
   if (Date.now() - T0 > BUDGET_MS) { log('budget used'); break; }
