@@ -32,3 +32,9 @@ delete from public.elimu_teacher_orders where ref in (select p from t_o union se
 set role anon;
 select pg_temp.fails($$select public.elimu_admin_teacher_sales()$$, 'visitors cannot see teacher sales');
 reset role;
+-- teacher usage counts (27 Dec)
+select public.elimu_track('teacher_pdf', 'grade-7-mathematics');
+select pg_temp.expect((select sum(count) from public.elimu_events_daily where kind = 'teacher_pdf' and ref = 'grade-7-mathematics') >= 1, 'teacher PDF downloads are counted per subject');
+set role anon;
+select pg_temp.fails($$select public.elimu_admin_teacher_usage()$$, 'visitors cannot see teacher usage');
+reset role;
