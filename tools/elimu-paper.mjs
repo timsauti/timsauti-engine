@@ -7,6 +7,10 @@ import fs from 'node:fs'; import path from 'node:path';
 
 const VAULT = process.env.VAULT_DIR || 'vault';
 const ROOT = path.join(VAULT, 'data/elimu/papers');
+// owner, 28 Dec 2026: Term 1 2027 papers. PAPER_SET=t1-2027 writes a second paper per subject from the Term 1 share of the lessons
+// (12 of the 32 school weeks, the same split as the teacher schemes), kept in its own folder and status file.
+const SET = process.env.PAPER_SET || ''; const OUT = SET ? path.join(ROOT, SET) : ROOT; const T1 = SET === 't1-2027';
+const SUF = T1 ? 'T127' : '01'; const term = (s) => (T1 ? { ...s, lessons: s.lessons.slice(0, Math.max(4, Math.ceil(s.lessons.length * 12 / 32))) } : s);
 const KEYS = [process.env.KEY_A, process.env.KEY_B, process.env.KEY_C, process.env.KEY_D, process.env.KEY_E].filter(Boolean);
 const WRITE_MODELS = ['gemini-flash-latest', 'gemini-3.5-flash', 'gemini-3-flash-preview', 'gemini-flash-lite-latest'];
 const CHECK_MODELS = ['gemini-flash-lite-latest', 'gemini-flash-latest'];
@@ -70,7 +74,7 @@ function codeFor(s, used) {
   const g = s.slug.match(/^(grade|form)-(\d+)-(.*)$/); const pre = (g[1] === 'form' ? 'F' : 'G') + g[2];
   const words = g[3].split('-').filter((w) => !['and', 'of', 'the'].includes(w));
   let ab = (words.length > 1 ? words.map((w) => w[0]).join('') : words[0].slice(0, 3)).toUpperCase();
-  let c = `SYE-${pre}-${ab}-01`, k = 2; while (used.has(c)) c = `SYE-${pre}-${ab}${k++}-01`; used.add(c); return c;
+  let c = `SYE-${pre}-${ab}-${SUF}`, k = 2; while (used.has(c)) c = `SYE-${pre}-${ab}${k++}-${SUF}`; used.add(c); return c;
 }
 const minutesFor = (g) => (/Grade [4-6]/.test(g) ? 60 : /Grade [7-9]/.test(g) ? 75 : 90);
 
@@ -85,7 +89,7 @@ function valid(p) {
 
 async function writePaper(s) {
   const kis = /kiswahili/i.test(s.slug); const topics = s.lessons.map((l) => `${l.n}. ${l.t}: ${l.o} ${l.b}`.slice(0, 520)).join('\n');
-  const p = await gemini(`You are an experienced Kenyan CBC examiner setting a revision paper for ${s.grade} ${s.name} learners on Sauti ya Elimu.
+  const p = await gemini(`You are an experienced Kenyan CBC examiner setting ${T1 ? 'an end of Term 1 (2027) revision paper' : 'a revision paper'} for ${s.grade} ${s.name} learners on Sauti ya Elimu.
 ${kis ? 'Write the WHOLE paper, options and marking scheme in standard Kiswahili.' : 'Write in clear British English suited to the learners\' age.'}
 Use ONLY the content of these lessons the learners have studied (do not test anything outside them), and spread the questions across them:
 ${topics}
@@ -110,9 +114,9 @@ Write a fresh replacement for each, on the same topic, with exactly one correct 
   (deep(r).items || []).forEach((x, i) => { if (bad[i]) p.sectionA[bad[i] - 1] = x; });
 }
 function sql(s, p, code) {
-  const title = `${s.grade} ${s.name} Revision Paper 1: ${p.title}`.slice(0, 160);
+  const title = `${s.grade} ${s.name} ${T1 ? 'Term 1 2027 Revision Paper' : 'Revision Paper 1'}: ${p.title}`.slice(0, 160);
   const ins = `Answer all the questions. Section A: choose the correct answer. Section B: answer in the spaces provided and show your working where needed.`;
-  const src = `Sauti ya Elimu revision paper based on the ${s.grade} ${s.name} lessons (KICD curriculum design)`.slice(0, 200);
+  const src = `Sauti ya Elimu ${T1 ? 'Term 1 2027 ' : ''}revision paper based on the ${s.grade} ${s.name} lessons (KICD curriculum design)`.slice(0, 200);
   const ex = `(select id from public.elimu_exams where code = ${q(code)})`;
   let o = `-- ${title}\ninsert into public.elimu_exams (subject_id, code, title, minutes, instructions, total_marks, status, source) values\n((select id from public.elimu_subjects where slug = ${q(s.slug)}), ${q(code)}, ${q(title)}, ${minutesFor(s.grade)}, ${q(ins)}, 40, 'published', ${q(src)});\n`;
   const item = (sec, n, x, opts) => `insert into public.elimu_exam_items (exam_id, section, number, prompt, options, marks) values\n(${ex}, '${sec}', ${n}, ${q(x.prompt)}, ${opts ? `array[${x.options.map(q).join(', ')}]::text[]` : 'null'}, ${opts ? 1 : x.marks});\n`
@@ -125,14 +129,14 @@ function sql(s, p, code) {
   return o;
 }
 
-const subjects = rd(path.join(ROOT, 'subjects.json'), []).sort((a, b) => ORDER.indexOf(a.grade) - ORDER.indexOf(b.grade));
-const status = rd(path.join(ROOT, 'status.json'), { papers: {} }); status.wrote_this_run = 0;
+const subjects = rd(path.join(ROOT, 'subjects.json'), []).map(term).sort((a, b) => ORDER.indexOf(a.grade) - ORDER.indexOf(b.grade));
+const status = rd(path.join(OUT, 'status.json'), { papers: {} }); status.wrote_this_run = 0;
 const used = new Set(Object.values(status.papers).map((x) => x.code).filter(Boolean));
 for (const s of subjects) {
   if (Date.now() - T0 > BUDGET_MS) { log('budget used'); break; }
   const st = status.papers[s.slug] || (status.papers[s.slug] = { code: codeFor(s, used), done: false, tries: 0 });
   if (st.done) continue;
-  const dir = path.join(ROOT, s.slug);
+  const dir = path.join(OUT, s.slug);
   try {
     log('writing', s.slug); st.tries++;
     let p = await writePaper(s); let v = valid(p); if (v) { p = await writePaper(s); v = valid(p); } if (v) throw new Error(v);
@@ -141,7 +145,7 @@ for (const s of subjects) {
     wr(path.join(dir, 'paper.json'), p); wr(path.join(dir, 'migration.sql'), sql(s, p, st.code));
     st.done = true; st.at = new Date().toISOString(); status.wrote_this_run++; log('PAPER DONE', s.slug, st.code);
   } catch (e) { st.error = String(e.message).slice(0, 160); log('stopped:', s.slug, st.error); if (e.message === 'QUOTA') break; }
-  wr(path.join(ROOT, 'status.json'), status);
+  wr(path.join(OUT, 'status.json'), status);
 }
 status.left = subjects.filter((s) => !(status.papers[s.slug] || {}).done).length;
-wr(path.join(ROOT, 'status.json'), status); log('papers left', status.left);
+wr(path.join(OUT, 'status.json'), status); log('papers left', status.left);
