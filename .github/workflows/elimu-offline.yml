@@ -1,0 +1,19 @@
+name: elimu-offline
+# Checks that saved lessons and papers open with the internet off (owner, 28 Dec 2026). Changes nothing on the site.
+on: { workflow_dispatch: {} }
+permissions: { contents: read }
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: mkdir -p shots && npm i --no-save playwright@1.49.1 && npx playwright install --with-deps chromium
+      - run: node tools/elimu-offline.js | tee result.txt
+      - if: always()
+        env: { VAULT_TOKEN: '${{ secrets.VAULT_TOKEN }}' }
+        run: |
+          git clone -q --depth 1 "https://x-access-token:${VAULT_TOKEN}@github.com/timsauti/timsauti-agent.git" vault
+          D=vault/data/elimu/check/offline; mkdir -p $D && rm -f $D/* && cp shots/*.png result.txt $D/ 2>/dev/null || true
+          cd vault && git config user.name agent && git config user.email agent@users.noreply.github.com
+          git add -A data/elimu && (git diff --cached --quiet || git commit -qm "Elimu offline check") && (git push -q || (git pull -q --rebase && git push -q)) || true
