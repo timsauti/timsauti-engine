@@ -504,7 +504,8 @@ async function sautiNewsNow(page, posts, notes) {
     }
     if (!qc.pass) { post.status = 'REJECTED_QC'; post.qc = qc.problems; audit('sauti', { event: 'rejected_by_final_check', id: post.id, problems: qc.problems }); save(page.key, posts); if (++rejects <= 6) i--; continue; }
     // owner, 23 Dec 2026: crime, court, death, children and political stories wait for his Approve tap on Telegram; nothing sensitive posts on its own
-    if (post.sensitive && !post.ownerApproved) {
+    // owner, 29 Dec 2026: "approve all, even the hard ones": sensitive stories post on their own again; set askSensitive: true on a page to bring the Telegram approval back
+    if (post.sensitive && !post.ownerApproved && page.askSensitive) {
       post.status = 'AWAITING_OWNER'; post.askedAt = iso(Date.now());
       const sent = await X.tgPhoto(path.join(ROOT, post.image.file), 'SENSITIVE STORY for Sauti Media. Approve to post it now, or Block.\n\n' + String(post.caption).slice(0, 900), [[['Approve', 'a|sauti|' + post.id], ['Block', 'b|sauti|' + post.id]]]).catch(() => null);
       audit('sauti', { event: sent ? 'awaiting_owner' : 'awaiting_owner_not_sent', id: post.id }); save(page.key, posts); continue;
@@ -794,7 +795,7 @@ async function runPage(page) {
     if (page.minGapMin) { const last = posts.filter((p) => p.publishedAt).map((p) => Date.parse(p.publishedAt)).sort((a, b) => b - a)[0]; if (last && Date.now() - last < page.minGapMin * 60000) return; }
     const today = eatDate(Date.now());
     if (!due.owner && posts.filter((p) => p.status === 'PUBLISHED' && p.publishedAt && eatDate(Date.parse(p.publishedAt)) === today).length >= (page.dailyMax || slotsFor(page, today).length)) { due.status = 'CANCELLED'; due.reasons = ['daily_limit']; audit(page.key, { event: 'cancelled_daily_limit', id: due.id }); save(page.key, posts); return; }
-    if (due.sensitive && !due.owner && !due.ownerApproved && !DRY) {   // owner, 23 Dec 2026: sensitive stories wait for his Approve tap
+    if (due.sensitive && !due.owner && !due.ownerApproved && !DRY && page.askSensitive) {   // owner, 29 Dec 2026: off unless askSensitive is set   // owner, 23 Dec 2026: sensitive stories wait for his Approve tap
       due.status = 'AWAITING_OWNER'; due.askedAt = iso(Date.now());
       const sent = await X.tgPhoto(path.join(ROOT, due.image.file), 'SENSITIVE STORY for ' + page.name + '. Approve to post it now, or Block.\n\n' + String(due.caption).slice(0, 900), [[['Approve', 'a|' + page.key + '|' + due.id], ['Block', 'b|' + page.key + '|' + due.id]]]).catch(() => null);
       audit(page.key, { event: sent ? 'awaiting_owner' : 'awaiting_owner_not_sent', id: due.id }); save(page.key, posts); return;
