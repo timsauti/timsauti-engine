@@ -518,8 +518,8 @@ async function sautiNewsNow(page, posts, notes) {
         try { const mp4 = path.join(ROOT, 'data', 'sauti', 'reel_tmp.mp4'); X.makeReel(path.join(ROOT, post.image.file), mp4); r = await X.publishReel(page, mp4, composeMessage(page, post)); r.kind = 'reel'; try { fs.unlinkSync(mp4); } catch (e) {} }
         catch (e) { audit('sauti', { event: 'reel_failed_used_photo', id: post.id, error: mask(e.message).slice(0, 200) }); r = null; }
       }
-      if (!r) r = await publish(page, post, when > Date.now() + 11 * 60000 ? when : null);
-      post.status = 'PUBLISHED'; post.publishedAt = iso(when > Date.now() + 11 * 60000 ? when : Date.now()); post.fb = r; post.permalink = r.permalink || (r.postId ? 'https://www.facebook.com/' + r.postId : null); if (when > Date.now() + 11 * 60000) post.bookedOnFacebook = true;
+      if (!r) r = await publish(page, post, at > Date.now() + 11 * 60000 ? at : null);
+      post.status = 'PUBLISHED'; post.publishedAt = iso(at > Date.now() + 11 * 60000 ? at : Date.now()); post.fb = r; post.permalink = r.permalink || (r.postId ? 'https://www.facebook.com/' + r.postId : null); if (when > Date.now() + 11 * 60000) post.bookedOnFacebook = true;
       audit('sauti', { event: post.bookedOnFacebook ? 'booked_on_facebook' : 'published', id: post.id, at: post.publishedAt, fb: r });
     } catch (e) { post.status = 'FAILED'; post.error = mask(e.message); audit('sauti', { event: 'publish_failed', id: post.id, error: post.error }); notes.push('Could not post on Sauti Media: ' + post.error); }
     save(page.key, posts);
