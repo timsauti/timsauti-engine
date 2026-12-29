@@ -783,6 +783,8 @@ async function runPage(page) {
   // a READY record with no valid time (a hand made one) would stop the whole run: it is set aside instead (14 Nov, no posts for hours)
   for (const p of posts) if (p.status === 'READY' && !(p.scheduledAt && Date.parse(p.scheduledAt))) { if (p.bookAt && Date.parse(p.bookAt)) p.scheduledAt = p.bookAt; else { p.status = 'SET_ASIDE'; audit(page.key, { event: 'set_aside_no_time', id: p.id }); } }
   for (const p of posts) if (p.status === 'READY' && Date.parse(p.scheduledAt) < NOW - 3 * 3600000) { p.status = 'MISSED'; audit(page.key, { event: 'missed', id: p.id }); }
+  // 29 Dec 2026: a run cut off half way left stories stuck as PUBLISHING (they also used up the day's slots); after 90 minutes mark them INTERRUPTED
+  for (const p of posts) if (p.status === 'PUBLISHING' && !p.fbPostId && !p.publishedAt && Date.parse(p.publishStartedAt || p.createdAt) < NOW - 90 * 60000) { p.status = 'INTERRUPTED'; audit(page.key, { event: 'interrupted_post_cleared', id: p.id }); }
   for (const p of posts) if (p.status === 'AWAITING_OWNER' && Date.parse(p.askedAt) < NOW - 8 * 3600000) { p.status = 'EXPIRED_NO_ANSWER'; audit(page.key, { event: 'expired_no_owner_answer', id: p.id }); }
   // a Page on an every second day plan: posts already written for a rest day, or for a dropped time, are withdrawn (the owner's own posts stay)
   if (page.everyDays) for (const p of posts) if (p.status === 'READY' && !p.owner && p.scheduledAt) { const d0 = eatDate(Date.parse(p.scheduledAt)); if (!slotsFor(page, d0).some(([hm]) => slotTime(d0, hm) === Date.parse(p.scheduledAt))) { p.status = 'CANCELLED'; p.reasons = ['one_post_in_two_days']; audit(page.key, { event: 'cancelled_new_plan', id: p.id }); } }
