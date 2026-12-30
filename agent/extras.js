@@ -567,6 +567,8 @@ async function dailyReport(pages, loadPosts, state, dataDir) {
 // ---------- first comment: about a minute after a post goes live, the Page adds one comment to start the conversation ----------
 // Posts published in this run get it after a 60 second wait; posts booked on Facebook get it on the first run after they go live.
 const FIRST_VOICE = { sauti: 'the Sauti Media news Page', makasa: 'Timothy Makasa, writing as himself, warm and personal', timsauti: 'Timsauti Digital Agency, friendly and professional' };
+// owner, 30 Dec 2026: Facebook sorts comments by "Most relevant", so numbered tips look jumbled (2, 1, 3). Tips go in without numbers; only real steps keep theirs
+const tipText = (p, l) => (/\bSTEPS?\b/i.test(p.headline || '') ? String(l) : String(l).replace(/^\s*\d{1,2}[.)]\s+/, ''));
 async function firstComments(page, posts, gemini, clean, audit) {
   const out = posts.filter((p) => p.status === 'PUBLISHED' && p.fb && (p.fb.postId || p.fb.photoId) && !p.firstComment && p.publishedAt && Date.parse(p.publishedAt) <= Date.now());
   // owner, 10 Nov: a thread must never stand without its points. Threads go first, are never crowded out by news posts, and are retried for two days
@@ -577,7 +579,7 @@ async function firstComments(page, posts, gemini, clean, audit) {
       const wait0 = Date.parse(p.publishedAt) + 60000 - Date.now(); if (wait0 > 75000) continue; if (wait0 > 0) await new Promise((r) => setTimeout(r, wait0));
       let ok = 0; for (const l of p.thread.lessons.slice(p.thread.posted || 0)) {
         // owner, 22 Dec: every point is its own main comment (never replies under point 1); a longer gap keeps them in posting order
-        const r = await graph(page, 'POST', `${p.fb.videoId || p.fb.postId || p.fb.photoId}/comments`, new URLSearchParams({ message: l }));
+        const r = await graph(page, 'POST', `${p.fb.videoId || p.fb.postId || p.fb.photoId}/comments`, new URLSearchParams({ message: tipText(p, l) }));
         if (!r.ok) { p.thread.error = JSON.stringify(r.j.error || {}).slice(0, 160); break; }
         ok++; p.thread.posted = (p.thread.posted || 0) + 1; await new Promise((r) => setTimeout(r, 20000));
       }
