@@ -3,11 +3,12 @@ name: elimu-write
 on:
   workflow_dispatch:
   schedule: [{ cron: '20 * * * *' }, { cron: '4 8 * * *' }, { cron: '34 8 * * *' }]
-concurrency: { group: elimu-write, cancel-in-progress: false }
 permissions: { contents: read, actions: write }
 jobs:
   run:
     runs-on: ubuntu-latest
+    strategy: { fail-fast: false, matrix: { shard: [0, 1, 2, 3] } }
+    concurrency: { group: 'elimu-write-${{ matrix.shard }}', cancel-in-progress: false }
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -15,15 +16,15 @@ jobs:
         with: { node-version: 22 }
       - env: { VAULT_TOKEN: '${{ secrets.VAULT_TOKEN }}' }
         run: git clone -q --depth 1 "https://x-access-token:${VAULT_TOKEN}@github.com/timsauti/timsauti-agent.git" vault
-      - env: { KEY_A: '${{ secrets.GEMINI_OPPDESK_KEY }}', KEY_C: '${{ secrets.ELIMU_KEY_1 }}', KEY_D: '${{ secrets.ELIMU_KEY_2 }}', KEY_E: '${{ secrets.ELIMU_KEY_3 }}', BUDGET_MIN: '48' }
+      - env: { KEY_A: '${{ secrets.GEMINI_OPPDESK_KEY }}', KEY_C: '${{ secrets.ELIMU_KEY_1 }}', KEY_D: '${{ secrets.ELIMU_KEY_2 }}', KEY_E: '${{ secrets.ELIMU_KEY_3 }}', BUDGET_MIN: '48', SHARD: '${{ matrix.shard }}', SHARDS: '4' }
         run: node tools/elimu-write.mjs
       - if: always()
         run: |
           cd vault && git config user.name timsauti-bot && git config user.email bot@timsauti.local
-          git add data/elimu/gen && (git diff --cached --quiet || (git commit -qm "Elimu writer: progress" && for i in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 5; done))
+          git add data/elimu/gen && (git diff --cached --quiet || (git commit -qm "Elimu writer: progress" && for i in 1 2 3 4 5; do git pull -q --rebase -X theirs && git push -q && break; sleep $((RANDOM % 9 + 3)); done))
       - name: Keep going while lessons are being written
         if: always()
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          w=$(node -e "try{const s=require('./vault/data/elimu/gen/status.json');const left=s.subjects.some(x=>!x.done);console.log(left&&s.wrote_this_run>0?'yes':'no')}catch{console.log('no')}")
+          w=$(node -e "try{const s=require('./vault/data/elimu/gen/status-${{ matrix.shard }}.json');const left=s.subjects.some(x=>!x.done);console.log(left&&s.wrote_this_run>0?'yes':'no')}catch{console.log('no')}")
           echo "continue: $w"; if [ "$w" = yes ]; then gh workflow run elimu-write.yml --ref main; fi

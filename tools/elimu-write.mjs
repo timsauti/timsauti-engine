@@ -14,7 +14,9 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 const rd = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
 const wr = (f, x) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, typeof x === 'string' ? x : JSON.stringify(x, null, 1)); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-let keyAt = 0; const dead = new Set(); const hits = {};
+// owner, 30 Dec 2026 ("fasten the entire speed"): parallel jobs, each starting on its own key and taking every SHARDS-th subject
+const SHARD = Number(process.env.SHARD || 0), SHARDS = Number(process.env.SHARDS || 1);
+let keyAt = SHARD; const dead = new Set(); const hits = {};
 
 function firstJson(t) {
   const a = t.search(/[[{]/); if (a < 0) throw new Error('no json');
@@ -162,7 +164,7 @@ function sql(s, P, Ls) {
 
 // ---------- main ----------
 log('keys', KEYS.length, 'A', !!process.env.KEY_A, 'B', !!process.env.KEY_B);
-const queue = rd(path.join(ROOT, 'queue.json'), []);
+const queue = rd(path.join(ROOT, 'queue.json'), []).filter((s, i) => i % SHARDS === SHARD);
 let wrote = 0;
 try {
   for (const s of queue) {
@@ -181,5 +183,5 @@ try {
 } catch (e) { log('stopped:', String(e.message).slice(0, 200)); }
 const st = queue.map((s) => { const d = path.join(ROOT, s.slug); const n = fs.existsSync(path.join(d, 'lessons')) ? fs.readdirSync(path.join(d, 'lessons')).length : 0;
   return { slug: s.slug, lessons: n, planned: rd(path.join(d, 'plan.json'), { lessons: [] }).lessons.length, done: fs.existsSync(path.join(d, 'migration.sql')) }; });
-wr(path.join(ROOT, 'status.json'), { at: new Date().toISOString(), wrote_this_run: wrote, subjects: st });
+wr(path.join(ROOT, SHARDS > 1 ? `status-${SHARD}.json` : 'status.json'), { at: new Date().toISOString(), wrote_this_run: wrote, subjects: st });
 log('STATUS', JSON.stringify(st.map((x) => `${x.slug}:${x.lessons}/${x.planned}${x.done ? ' done' : ''}`)));
