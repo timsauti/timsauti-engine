@@ -9,8 +9,9 @@ begin
   begin execute sql; exception when others then raise notice 'ok: %', what; return; end;
   raise exception 'FAILED: %', what;
 end $$;
+-- Revision papers (22 Dec 2026); subjects queued from 30 Dec 2026 (sort 100 and above: Grade 11 and the rest of Grade 10) get papers after their lessons, so they are not counted here yet
 -- Revision papers (22 Dec 2026): one published paper per subject, 25 questions and 40 marks each, marking schemes hidden from visitors
-select pg_temp.expect((select count(*) from public.elimu_subjects s where exists (select 1 from public.elimu_lessons l where l.subject_id = s.id) and not exists (select 1 from public.elimu_exams e where e.subject_id = s.id and e.status = 'published')) = 0, 'there is a revision paper for every subject');
+select pg_temp.expect((select count(*) from public.elimu_subjects s where exists (select 1 from public.elimu_lessons l where l.subject_id = s.id) and s.sort < 100 and not exists (select 1 from public.elimu_exams e where e.subject_id = s.id and e.status = 'published')) = 0, 'there is a revision paper for every subject');
 select pg_temp.expect(not exists (select 1 from public.elimu_exams e where e.code like 'SYE-G%' and e.code not like 'SYE-G7-%' and ((select count(*) from public.elimu_exam_items i where i.exam_id = e.id) <> 25 or e.total_marks <> 40)), 'each new paper has 25 questions worth 40 marks');
 select pg_temp.expect(not exists (select 1 from public.elimu_exam_items i join public.elimu_exams e on e.id = i.exam_id where e.code like 'SYE-G%' and e.code not like 'SYE-G7-%' and i.section = 'A' and cardinality(i.options) <> 4), 'every multiple choice question has 4 options');
 set role anon;
