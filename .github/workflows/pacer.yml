@@ -24,9 +24,13 @@ jobs:
           while [ "$(date -u +%s)" -lt "$end" ]; do
             h=$(( ( $(date -u +%-H) + 3 ) % 24 ))
             if [ "$h" -ge 6 ] && [ "$h" -lt 22 ]; then
-              if [ "$(age_min news.yml)" -ge 55 ] && ! busy news.yml && ! busy agent.yml; then gh workflow run news.yml -R "$R" && echo "$(date -u +%H:%M) started news"; fi
+              # owner, 30 Dec 2026: a thread booked for 7.30am stood without its tips because GitHub skipped the 7.33 run and the next was an hour off.
+              # Right after each booked posting time a fresh run must start, and otherwise the gap is never over about 30 minutes.
+              need=28; now=$(( $(date -u +%-H)*60 + $(date -u +%-M) ))
+              for s in 270 300 960 1020; do d=$(( now - s )); if [ "$d" -ge 1 ] && [ "$d" -le 20 ]; then need=$d; fi; done   # 7.30am, 8am, 7pm, 8pm Nairobi
+              if [ "$(age_min news.yml)" -ge "$need" ] && ! busy news.yml && ! busy agent.yml; then gh workflow run news.yml -R "$R" && echo "$(date -u +%H:%M) started news"; fi
               if [ "$(age_min agent.yml)" -ge 360 ] && ! busy agent.yml; then gh workflow run agent.yml -R "$R" && echo "$(date -u +%H:%M) started agent"; fi
             fi
-            sleep 600
+            sleep 120
           done
           gh workflow run pacer.yml -R "$R" && echo "next pacer started"
