@@ -124,7 +124,11 @@ function plansDoc(s, items) {
 
 const want = (process.env.SUBJECTS || '').split(',').map((x) => x.trim()).filter(Boolean);
 const SHARD = Number(process.env.SHARD || 0), SHARDS = Number(process.env.SHARDS || 1);   // parallel jobs split the subjects (owner wants them done fast, 26 Dec)
-const subjects = rd(path.join(ROOT, 'subjects.json'), []).filter((s) => (!want.length && /^(Grade |Form 4)/.test(s.grade)) || want.includes(s.slug))   // CBC grades and the last 8-4-4 Form 4 class (owner, 26 Dec)
+// owner, 30 Dec 2026: schemes first. A subject the lesson writer has planned but not yet published is schemed from its plan.
+const GEN = path.join(VAULT, 'data/elimu/gen'); const known = new Set(rd(path.join(ROOT, 'subjects.json'), []).map((x) => x.slug));
+const fromPlans = rd(path.join(GEN, 'queue.json'), []).filter((q) => !known.has(q.slug) && fs.existsSync(path.join(GEN, q.slug, 'plan.json'))).map((q) => ({ slug: q.slug, name: q.subject, grade: q.grade, stage: q.stage,
+  lessons: rd(path.join(GEN, q.slug, 'plan.json'), { lessons: [] }).lessons.map((l) => ({ n: l.n, t: l.title, o: `By the end of this lesson, the learner should be able to: ${l.outline}`, b: `Sub strand ${l.substrand}. ${l.outline}` })) }));
+const subjects = [...rd(path.join(ROOT, 'subjects.json'), []), ...fromPlans].filter((s) => (!want.length && /^(Grade |Form 4)/.test(s.grade)) || want.includes(s.slug))   // CBC grades and the last 8-4-4 Form 4 class (owner, 26 Dec)
   .filter((s) => want.length || !fs.existsSync(path.join(ROOT, s.slug, 'plan.json'))).filter((s, i) => i % SHARDS === SHARD);
 keyAt = SHARD;
 const STATUS = path.join(ROOT, SHARDS > 1 ? `status-${SHARD}.json` : 'status.json'); const status = rd(STATUS, { done: {} });

@@ -3,7 +3,7 @@ name: elimu-write
 on:
   workflow_dispatch:
   schedule: [{ cron: '20 * * * *' }, { cron: '4 8 * * *' }, { cron: '34 8 * * *' }]
-permissions: { contents: read, actions: write }
+permissions: { contents: write, actions: write }
 jobs:
   run:
     runs-on: ubuntu-latest
@@ -22,6 +22,18 @@ jobs:
         run: |
           cd vault && git config user.name timsauti-bot && git config user.email bot@timsauti.local
           git add data/elimu/gen && (git diff --cached --quiet || (git commit -qm "Elimu writer: progress" && for i in 1 2 3 4 5; do git pull -q --rebase -X theirs && git push -q && break; sleep $((RANDOM % 9 + 3)); done))
+      - name: Publish finished subjects straight away (owner, 30 Dec 2026)
+        if: always()
+        run: |
+          git config user.name timsauti-bot && git config user.email bot@timsauti.local
+          n=0
+          for d in vault/data/elimu/gen/grade-1*/; do s=$(basename "$d"); u=${s//-/_}
+            [ -f "$d/migration.sql" ] || continue
+            ls technapesa-db/supabase/migrations/ | grep -q "_elimu_${u}.sql$" && continue
+            cp "$d/migration.sql" "technapesa-db/supabase/migrations/$(date -u +%Y%m%d%H%M%S)${{ matrix.shard }}_elimu_${u}.sql"; n=$((n+1)); sleep 1
+          done
+          echo "new subjects: $n"
+          if [ "$n" -gt 0 ]; then git add technapesa-db && git commit -qm "Sauti ya Elimu: publish finished subjects (writer job ${{ matrix.shard }})" && for i in 1 2 3 4 5; do git pull -q --rebase && git push -q && break; sleep $((RANDOM % 9 + 3)); done; fi
       - name: Keep going while lessons are being written
         if: always()
         env: { GH_TOKEN: '${{ github.token }}' }

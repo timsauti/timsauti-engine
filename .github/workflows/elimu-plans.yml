@@ -25,3 +25,19 @@ jobs:
         run: |
           cd vault && git config user.name timsauti-bot && git config user.email bot@timsauti.local
           git add data/elimu/plans && (git diff --cached --quiet || (git commit -qm "Elimu plans: progress" && for i in 1 2 3; do git pull -q --rebase -X theirs && git push -q && break; sleep 5; done))
+  publish:
+    # owner, 30 Dec 2026 ("publish once you finish, don't wait"): new schemes go live on the Teachers page after every run
+    needs: run
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - env: { VAULT_TOKEN: '${{ secrets.VAULT_TOKEN }}' }
+        run: |
+          git clone -q --depth 1 "https://x-access-token:${VAULT_TOKEN}@github.com/timsauti/timsauti-agent.git" vault
+          git clone -q --depth 1 "https://x-access-token:${VAULT_TOKEN}@github.com/timsauti/technapesa.git" site || { echo "no access to the site repository"; exit 0; }
+          cd site && node scripts/sync-plans.mjs ../vault
+          git config user.name timsauti-bot && git config user.email bot@timsauti.local
+          git add public/elimu/plans && (git diff --cached --quiet && echo "no new schemes" || (git commit -qm "Teachers: publish new schemes" && for i in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 5; done))

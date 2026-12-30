@@ -167,6 +167,8 @@ log('keys', KEYS.length, 'A', !!process.env.KEY_A, 'B', !!process.env.KEY_B);
 const queue = rd(path.join(ROOT, 'queue.json'), []).filter((s, i) => i % SHARDS === SHARD);
 let wrote = 0;
 try {
+  // owner, 30 Dec 2026: "the schemes can be done first": plan every subject before writing lessons, so schemes can start at once
+  for (const s of queue) { if (Date.now() - T0 > BUDGET_MS) throw new Error('TIME'); if (!fs.existsSync(path.join(ROOT, s.slug, 'migration.sql'))) await plan(s); }
   for (const s of queue) {
     if (fs.existsSync(path.join(ROOT, s.slug, 'migration.sql'))) continue;
     const P = await plan(s); const Ls = [];
