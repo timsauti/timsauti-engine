@@ -6,8 +6,8 @@ import fs from 'node:fs'; import path from 'node:path';
 const VAULT = process.env.VAULT_DIR || 'vault';
 const ROOT = path.join(VAULT, 'data/elimu/plans');
 const KEYS = [process.env.KEY_A, process.env.KEY_B, process.env.KEY_C, process.env.KEY_D, process.env.KEY_E].filter(Boolean);
-const WRITE_MODELS = ['gemini-flash-latest', 'gemini-3.5-flash', 'gemini-3-flash-preview', 'gemini-flash-lite-latest'];
-const CHECK_MODELS = ['gemini-flash-lite-latest', 'gemini-flash-latest'];
+const WRITE_MODELS = ['gemini-flash-latest', 'gemini-3.5-flash', 'gemini-3-flash-preview', 'gemini-flash-lite-latest', 'gemma-3-27b-it'];   // gemma has its own free allowance, so schemes keep going when the lesson writer has used the rest (31 Dec 2026)
+const CHECK_MODELS = ['gemini-flash-lite-latest', 'gemini-flash-latest', 'gemma-3-27b-it'];
 const BUDGET_MS = Number(process.env.BUDGET_MIN || 50) * 60000; const T0 = Date.now();
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 const rd = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
@@ -29,7 +29,7 @@ async function gemini(prompt, { models = WRITE_MODELS, json = true, search = fal
     for (const m of models) for (let k = 0; k < KEYS.length; k++) {
       const key = KEYS[(keyAt + k) % KEYS.length]; if (dead.has(m + key)) continue;
       try {
-        const body = { contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { temperature: temp, ...(json && !search ? { responseMimeType: 'application/json' } : {}) } };
+        const body = { contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { temperature: temp, ...(json && !search && !m.startsWith('gemma') ? { responseMimeType: 'application/json' } : {}) } };
         if (search) body.tools = [{ google_search: {} }];
         const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: 'POST', signal: AbortSignal.timeout(180000),
           headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(body) });
