@@ -539,6 +539,7 @@ Examples: "Congratulations to them all" -> "Indeed, a well deserved win. Congrat
 - Never ask people to like, share, comment or tag. No links, no hashtags, no emojis except 🙏. No dashes. Never use the words "testament" or "whether".
 - Write null as the reply for spam, adverts, insults, hate, sexual content, links, or a comment with only a tag or a single letter.
 Post: """${String(post.message || '').slice(0, 1500)}"""
+Replies already used on this post (never repeat or closely copy any of these): ${JSON.stringify(Object.values(led).filter((v) => v.post === post.id && v.reply).map((v) => v.reply).slice(-40))}
 Comments (JSON): ${JSON.stringify(batch.map((c) => ({ id: c.id, text: String(c.message || '').slice(0, 400) })))}
 Output ONLY a JSON array: [{"id":"comment id","reply":"text or null"}]`;
       for (const m of ['gemma-3-27b-it', 'gemini-flash-lite-latest', 'gemini-3-flash-preview']) {
@@ -560,6 +561,7 @@ Output ONLY a JSON array: [{"id":"comment id","reply":"text or null"}]`;
         for (const c of batch) {
           const o = out.find((x) => x && x.id === c.id); const reply = o && o.reply ? clean(o.reply) : '';
           if (!reply) { led[c.id] = { skip: true, at: new Date().toISOString() }; continue; }
+          if (reply !== '🙏🙏' && Object.values(led).some((v) => v.post === post.id && v.reply === reply)) continue;   // never the same words twice on one post; tried again next run
           if (n >= MAX) break outer;
           const r = await fetch(`https://graph.facebook.com/${GV}/${c.id}/comments`, { method: 'POST', headers: auth, body: new URLSearchParams({ message: reply }), signal: AbortSignal.timeout(30000) });
           const j = await r.json().catch(() => ({}));
