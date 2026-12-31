@@ -35,6 +35,17 @@ jobs:
             PAGE=$(echo "$f" | cut -d/ -f3) TARGET=$(basename "$f" .plan.json) node agent/manage.js >> vault/data/logs/replies.log 2>&1 || true
             break
           done
+      - name: Reply to every new comment on Sauti Media and Timothy Makasa (owner, 31 Dec 2026)
+        env:
+          ACTION: autoreply
+          MAX: '8'
+          GAP: '9000'
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          SAUTI_PAGE_TOKEN: ${{ secrets.SAUTI_PAGE_TOKEN }}
+          MAKASA_PAGE_TOKEN: ${{ secrets.MAKASA_PAGE_TOKEN }}
+          FB_USER_TOKEN: ${{ secrets.FB_USER_TOKEN }}
+        run: |
+          for p in sauti makasa; do PAGE=$p timeout 1500 node agent/manage.js >> vault/data/logs/replies.log 2>&1 || true; done
       - name: Save records
         if: always()
         run: |

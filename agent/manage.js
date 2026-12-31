@@ -515,6 +515,61 @@ const audit = (o) => fs.appendFileSync(path.join(ROOT, 'data', PAGE, 'audit.json
     fs.writeFileSync(f, JSON.stringify(plan, null, 1));
     audit({ event: 'replyall', target: TARGET, posted: n, left: plan.filter((c) => !c.done && c.reply).length, error: err });
     console.log('replied ' + n + ', left ' + plan.filter((c) => !c.done && c.reply).length + (err ? ', stopped: ' + err : ''));
+  } else if (ACTION === 'autoreply') {
+    // owner, 31 Dec 2026: read every new comment on the Page's posts of the last 3 days and give each one its own reply, like the manhole post.
+    // Replies are short and kind, use only what the post says, never invent facts, never take political sides, and skip spam and insults. Ledger: data/<page>/replies/auto.json
+    const lf = path.join(ROOT, 'data', PAGE, 'replies', 'auto.json'); fs.mkdirSync(path.dirname(lf), { recursive: true });
+    let led = {}; try { led = JSON.parse(fs.readFileSync(lf, 'utf8')); } catch (e) {}
+    const save = () => fs.writeFileSync(lf, JSON.stringify(led, null, 1));
+    const G = (u) => fetch(`https://graph.facebook.com/${GV}/${u}`, { headers: auth, signal: AbortSignal.timeout(30000) }).then((r) => r.json()).catch(() => ({}));
+    const me = await G('me?fields=id,name'); const myIds = new Set([page.pageId, me.id].filter(Boolean));
+    const since = Math.floor(Date.now() / 1000) - 3 * 86400;
+    const feed = await G(`me/posts?since=${since}&limit=60&fields=id,message,created_time`);
+    const KEY = process.env.GEMINI_API_KEY; const MAX = Number(process.env.MAX || 120), GAP = Number(process.env.GAP || 9000); let n = 0, err = null;
+    const pageName = PAGE === 'sauti' ? 'Sauti Media, a Kenyan news Page' : 'Timothy Makasa, a Kenyan author and communications trainer';
+    async function write(post, batch) {
+      const prompt = `You reply to Facebook comments for ${pageName}. Write one reply for each comment.
+Rules:
+- Read each comment and reply to what that person actually said, warmly and briefly (5 to 25 words). Vary the wording; no two replies alike.
+- Reply in the commenter's language (English, Kiswahili or Sheng).
+- Use ONLY facts in the post below. Never invent facts, names, numbers or promises. If asked something the post does not answer, say it is a good question and the Page will share updates.
+- Deaths and tragedies: condolences and prayers, gently. A reply of "🙏🙏" alone is fine for simple prayers, condolences or praise.
+- Never take sides in politics or attack anyone; stay neutral and respectful even when the commenter is rude about a politician.
+- Never ask people to like, share, comment or tag. No links, no hashtags, no emojis except 🙏. No dashes. Never use the words "testament" or "whether".
+- Write null as the reply for spam, adverts, insults, hate, sexual content, links, or a comment with only a tag or a single letter.
+Post: """${String(post.message || '').slice(0, 1500)}"""
+Comments (JSON): ${JSON.stringify(batch.map((c) => ({ id: c.id, text: String(c.message || '').slice(0, 400) })))}
+Output ONLY a JSON array: [{"id":"comment id","reply":"text or null"}]`;
+      for (const m of ['gemma-3-27b-it', 'gemini-flash-lite-latest', 'gemini-3-flash-preview']) {
+        try {
+          const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: 'POST', signal: AbortSignal.timeout(90000), headers: { 'content-type': 'application/json', 'x-goog-api-key': KEY }, body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { temperature: 0.8 } }) });
+          const j = await r.json(); if (!r.ok) continue;
+          const t = (((j.candidates || [])[0] || {}).content || { parts: [] }).parts.map((x) => x.text || '').join('');
+          const arr = JSON.parse(t.slice(t.indexOf('['), t.lastIndexOf(']') + 1)); if (Array.isArray(arr)) return arr;
+        } catch (e) {}
+      }
+      return null;
+    }
+    const clean = (t) => String(t || '').replace(/[\u2013\u2014]/g, ',').replace(/https?:\/\/\S+/g, '').replace(/#\w+/g, '').replace(/\b(testament|whether)\b/gi, '').trim();
+    outer: for (const post of (feed.data || [])) {
+      const cj = await G(`${post.id}/comments?filter=toplevel&limit=100&order=chronological&fields=id,message,from{id},created_time,comments.limit(25){from{id}}`);
+      const todo = (cj.data || []).filter((c) => !led[c.id] && c.message && !(c.from && myIds.has(c.from.id)) && !((c.comments && c.comments.data) || []).some((x) => x.from && myIds.has(x.from.id)));
+      for (let i = 0; i < todo.length; i += 20) {
+        const batch = todo.slice(i, i + 20); const out = await write(post, batch); if (!out) { err = 'no replies written (model)'; break outer; }
+        for (const c of batch) {
+          const o = out.find((x) => x && x.id === c.id); const reply = o && o.reply ? clean(o.reply) : '';
+          if (!reply) { led[c.id] = { skip: true, at: new Date().toISOString() }; continue; }
+          if (n >= MAX) break outer;
+          const r = await fetch(`https://graph.facebook.com/${GV}/${c.id}/comments`, { method: 'POST', headers: auth, body: new URLSearchParams({ message: reply }), signal: AbortSignal.timeout(30000) });
+          const j = await r.json().catch(() => ({}));
+          if (!r.ok) { err = mask(JSON.stringify(j.error)).slice(0, 200); break outer; }
+          led[c.id] = { post: post.id, reply, replyId: j.id, at: new Date().toISOString() }; n++; save();
+          await new Promise((res) => setTimeout(res, GAP + Math.floor(Math.random() * 6000)));
+        }
+        save();
+      }
+    }
+    save(); audit({ event: 'autoreply', posted: n, error: err }); console.log(PAGE + ' autoreply: ' + n + ' replies' + (err ? ', stopped: ' + err : ''));
   } else if (ACTION === 'delete') {
     // TARGET = Facebook post id, only on the owner's explicit request: removes the post from Facebook for good. Our own record is kept and marked DELETED.
     const r = await fetch(`https://graph.facebook.com/${GV}/${TARGET}`, { method: 'DELETE', headers: auth, signal: AbortSignal.timeout(60000) });
