@@ -317,7 +317,7 @@ async function leaderFromNews(name, gemini) {
       const ph = await articlePhoto(link, outlet, path.join(__dirname, '..', 'data', 'sauti'), gemini, name + ', Kenyan public figure', false); if (!ph) continue;   // the photo check also cuts away or rejects another outlet's logo
       const v = await gemini({ system: 'You check photos for a Kenyan news Page. Output only JSON.', user: `This is the lead photo of a news report titled "${b.title}". Is it a clear photograph of ONE main person who is very likely ${name}, the Kenyan public figure the report is about (face clearly visible, not a group where it is unclear who is who, not a logo, graphic, poster with text, or screenshot, and no media house name or watermark such as "The Standard" anywhere on the picture)? If you recognise the person, say who. Return JSON: {"ok":true|false,"who":"name or unknown"}`, audio: { mime: 'image/jpeg', data: fs.readFileSync(ph.file).toString('base64') } }).catch(() => null);
       const who = String((v && v.who) || '').toLowerCase();
-      if (!v || v.ok !== true || (who && who !== 'unknown' && !who.includes(surname))) { try { fs.unlinkSync(ph.file); } catch (e) {} continue; }
+      if (!v || v.ok !== true || !who.includes(surname)) /* owner, 31 Dec 2026: 'unknown' faces are no longer accepted */ { try { fs.unlinkSync(ph.file); } catch (e) {} continue; }
       fs.renameSync(ph.file, path.join(dir, key + '.jpg'));
       idx[key] = { name, file: key + '.jpg', credit: ph.credit, from: link, at: new Date().toISOString() }; fs.writeFileSync(idxF, JSON.stringify(idx, null, 1));
       return { file: path.join(dir, key + '.jpg'), credit: ph.credit };
