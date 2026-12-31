@@ -164,7 +164,7 @@ function sql(s, P, Ls) {
 
 // ---------- main ----------
 log('keys', KEYS.length, 'A', !!process.env.KEY_A, 'B', !!process.env.KEY_B);
-const queue = rd(path.join(ROOT, 'queue.json'), []).filter((s, i) => i % SHARDS === SHARD);
+const queue = rd(path.join(ROOT, 'queue.json'), []).filter((s, i) => i % SHARDS === SHARD).filter((s) => !s.hold);   // hold: queued but not written until the official design is confirmed (Grade 12, 31 Dec 2026)
 let wrote = 0;
 try {
   // owner, 30 Dec 2026: "the schemes can be done first": plan every subject before writing lessons, so schemes can start at once
