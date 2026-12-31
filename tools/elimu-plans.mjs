@@ -6,8 +6,8 @@ import fs from 'node:fs'; import path from 'node:path';
 const VAULT = process.env.VAULT_DIR || 'vault';
 const ROOT = path.join(VAULT, 'data/elimu/plans');
 const KEYS = [process.env.KEY_A, process.env.KEY_B, process.env.KEY_C, process.env.KEY_D, process.env.KEY_E].filter(Boolean);
-const WRITE_MODELS = ['gemini-flash-latest', 'gemini-3.5-flash', 'gemini-3-flash-preview', 'gemini-flash-lite-latest', 'gemma-3-27b-it'];   // gemma has its own free allowance, so schemes keep going when the lesson writer has used the rest (31 Dec 2026)
-const CHECK_MODELS = ['gemini-flash-lite-latest', 'gemini-flash-latest', 'gemma-3-27b-it'];
+const WRITE_MODELS = ['gemini-flash-latest', 'gemini-3.5-flash', 'gemini-3-flash-preview', 'gemini-flash-lite-latest'];   // a Gemma model (own free allowance) is added at start, found from the model list (31 Dec 2026), so schemes keep going when the lesson writer has used the rest (31 Dec 2026)
+const CHECK_MODELS = ['gemini-flash-lite-latest', 'gemini-flash-latest'];
 const BUDGET_MS = Number(process.env.BUDGET_MIN || 50) * 60000; const T0 = Date.now();
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 const rd = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
@@ -24,6 +24,11 @@ function firstJson(t) {
   }
   throw new Error('unfinished json');
 }
+// find the largest Gemma model this key can use; it has its own free daily allowance, separate from the Gemini models the lesson writer uses up
+try { const lm = await (await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': KEYS[0] } })).json();
+  const g = (lm.models || []).map((m) => m.name.replace('models/', '')).filter((n) => /^gemma-\d/.test(n) && /-it$/.test(n) && !/-e\d+b/.test(n))
+    .sort((a, b) => (parseFloat((b.match(/(\d+)b-it$/) || [])[1]) || 0) - (parseFloat((a.match(/(\d+)b-it$/) || [])[1]) || 0));
+  console.log('gemma models:', g.slice(0, 4).join(', ')); if (g[0]) { WRITE_MODELS.push(g[0]); CHECK_MODELS.push(g[0]); } } catch (e) { console.log('model list failed'); }
 async function gemini(prompt, { models = WRITE_MODELS, json = true, search = false, temp = 0.4 } = {}) {
   for (let round = 0; round < 3; round++) {
     for (const m of models) for (let k = 0; k < KEYS.length; k++) {
