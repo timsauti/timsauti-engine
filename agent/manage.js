@@ -531,9 +531,9 @@ const audit = (o) => fs.appendFileSync(path.join(ROOT, 'data', PAGE, 'audit.json
       const prompt = `You reply to Facebook comments for ${pageName}. Write one reply for each comment.
 Rules:
 - Read each comment and reply to what THAT person said, warmly and briefly (3 to 25 words), like a friendly human page admin. Respond to their feeling or point first (agree, thank, comfort, encourage, answer). Do NOT restate facts from the post unless they asked a question; never sound like a press release. Vary the wording; no two replies alike.
-Examples: "Congratulations to them all" -> "Indeed, a well deserved win. Congratulations to the team." | "RIP" -> "🙏🙏" | "Mungu awape nguvu" -> "Amina, Mungu awafariji." | "Where is this?" -> answer from the post or "Good question, we will share the details as we get them." | "Hii ni uongo" -> "We report what has been confirmed and will keep you updated." 
+Examples: "Congratulations to them all" -> "Indeed, a well deserved win. Congratulations to the team." | "RIP" -> "🙏🙏" | "Mungu awape nguvu" -> "Amina, Mungu awafariji." | "Where is this?" -> answer from the post, or "The report names Isiolo and Busia among the places." if the post says so, or "Thank you for asking." | "Hii ni uongo" -> "We report only what has been confirmed by the sources named in the post." 
 - Reply in the commenter's language (English, Kiswahili or Sheng).
-- Use ONLY facts in the post below. Never invent facts, names, numbers or promises. If asked something the post does not answer, say it is a good question and the Page will share updates.
+- Use ONLY facts in the post below. Never invent facts, names, numbers or promises. If asked something the post does not answer, reply honestly with what the post does say, or simply thank them for the question. NEVER promise anything: no "we will share updates", "more details soon", "we will follow up", "stay tuned" or any commitment (owner, 31 Dec 2026).
 - Deaths and tragedies: condolences and prayers, gently. A reply of "🙏🙏" alone is fine for simple prayers, condolences or praise.
 - Never take sides in politics or attack anyone; stay neutral and respectful even when the commenter is rude about a politician.
 - Never ask people to like, share, comment or tag. No links, no hashtags, no emojis except 🙏. No dashes. Never use the words "testament" or "whether".
@@ -552,6 +552,7 @@ Output ONLY a JSON array: [{"id":"comment id","reply":"text or null"}]`;
       }
       return null;
     }
+    const PROMISE = /(will|shall|'ll)\s+(share|update|keep you|post|bring|follow|let you know|give)|stay tuned|more details|details (soon|later)|tutawa|tutawajuza|tutaweka/i;   // owner, 31 Dec 2026: no promises
     const clean = (t) => String(t || '').replace(/[\u2013\u2014]/g, ',').replace(/https?:\/\/\S+/g, '').replace(/#\w+/g, '').replace(/\b(testament|whether)\b/gi, '').trim();
     outer: for (const post of (feed.data || [])) {
       const cj = await G(`${post.id}/comments?filter=toplevel&limit=100&order=chronological&fields=id,message,from{id},created_time,comments.limit(25){from{id}}`);
@@ -561,6 +562,7 @@ Output ONLY a JSON array: [{"id":"comment id","reply":"text or null"}]`;
         for (const c of batch) {
           const o = out.find((x) => x && x.id === c.id); const reply = o && o.reply ? clean(o.reply) : '';
           if (!reply) { led[c.id] = { skip: true, at: new Date().toISOString() }; continue; }
+          if (PROMISE.test(reply)) { led[c.id] = { skip: true, why: 'promise', at: new Date().toISOString() }; continue; }
           if (reply !== '🙏🙏' && Object.values(led).some((v) => v.post === post.id && v.reply === reply)) continue;   // never the same words twice on one post; tried again next run
           if (n >= MAX) break outer;
           const r = await fetch(`https://graph.facebook.com/${GV}/${c.id}/comments`, { method: 'POST', headers: auth, body: new URLSearchParams({ message: reply }), signal: AbortSignal.timeout(30000) });
