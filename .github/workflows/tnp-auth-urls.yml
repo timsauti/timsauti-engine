@@ -1,0 +1,27 @@
+# Sign-in return addresses (owner, 1 Jan 2027): Google sign-in from sautiyaelimu.co.ke was landing on technapesa.co.ke
+# because the Sauti ya Elimu address was not on Supabase's list of allowed return addresses. Shows the list, and with
+# apply=yes adds the Sauti ya Elimu addresses, keeping every existing entry.
+name: tnp-auth-urls
+on:
+  workflow_dispatch:
+    inputs:
+      apply: { description: 'yes to add the Sauti ya Elimu addresses', required: false, default: 'no' }
+env:
+  PROJECT_REF: kbaetbnzurntvhcqzihc
+jobs:
+  urls:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Show and update the allowed return addresses
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          APPLY: ${{ inputs.apply }}
+        run: |
+          set -e
+          api="https://api.supabase.com/v1/projects/$PROJECT_REF/config/auth"
+          cur=$(curl -fsS "$api" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN")
+          echo "$cur" | jq -r '"site_url: " + .site_url, "allow list: " + (.uri_allow_list // "")'
+          if [ "$APPLY" = "yes" ]; then
+            new=$(echo "$cur" | jq -r '[(.uri_allow_list // "" | split(",") | map(select(length>0)))[], "https://sautiyaelimu.co.ke/**", "https://www.sautiyaelimu.co.ke/**"] | unique | join(",")')
+            curl -fsS -X PATCH "$api" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" -d "$(jq -n --arg u "$new" '{uri_allow_list:$u}')" | jq -r '"now: " + .uri_allow_list'
+          fi
