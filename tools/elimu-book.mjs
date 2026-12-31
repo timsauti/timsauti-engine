@@ -48,9 +48,9 @@ function build(s, P, Ls, svgDir) {
       switch (b.t) {
         case 'h': return `<h3>${esc(b.x)}</h3>`;
         case 'p': return `<p>${rt(b.x)}</p>`;
-        case 'ul': return `<ul>${(b.items || []).map((x) => `<li>${rt(x)}</li>`).join('')}</ul>`;
+        case 'ul': return `<ul>${[].concat(b.items || []).map((x) => `<li>${rt(x)}</li>`).join('')}</ul>`;
         case 'table': return `<table><tr>${b.head.map((c) => `<th>${esc(c)}</th>`).join('')}</tr>${b.rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table>`;
-        case 'ex': n++; return `<div class="ex"><div class="lab">${T.ex} ${n}</div><div class="q">${rt(b.title)}</div><ol>${(b.steps || []).map((x) => `<li>${rt(x)}</li>`).join('')}</ol><div class="ans">${T.ans}: ${rt(b.ans)}</div></div>`;
+        case 'ex': n++; return `<div class="ex"><div class="lab">${T.ex} ${n}</div><div class="q">${rt(b.title)}</div><ol>${[].concat(b.steps || []).map((x) => `<li>${rt(x)}</li>`).join('')}</ol><div class="ans">${T.ans}: ${rt(b.ans)}</div></div>`;
         case 'fig': { const f = path.join(svgDir, `${s.prefix}-${String(L.n).padStart(2, '0')}.svg`);
           return fs.existsSync(f) ? `<figure><img src="data:image/svg+xml;base64,${fs.readFileSync(f).toString('base64')}" alt="${esc(L.fig_alt)}"><figcaption>${esc(L.fig_cap)}</figcaption></figure>` : ''; }
         case 'note': { const k = NOTE[b.k] || NOTE.tip; return `<div class="note ${k[1]}"><b>${k[0]}:</b> ${rt(b.x)}</div>`; }
@@ -87,7 +87,8 @@ for (const s of queue) {
   if (only ? !only.includes(s.slug) : fs.existsSync(path.join(d, 'book.done'))) continue;
   const P = JSON.parse(fs.readFileSync(path.join(d, 'plan.json'), 'utf8'));
   const Ls = P.lessons.map((l) => JSON.parse(fs.readFileSync(path.join(d, 'lessons', String(l.n).padStart(2, '0') + '.json'), 'utf8')));
-  const page = await browser.newPage(); await page.setContent(build(s, P, Ls, path.join(d, 'svg')), { waitUntil: 'load' });
+  let html; try { html = build(s, P, Ls, path.join(d, 'svg')); } catch (e) { console.log('SKIP', s.slug, String(e.message).slice(0, 120)); continue; }   // one bad lesson never stops the other booklets (31 Dec 2026)
+  const page = await browser.newPage(); await page.setContent(html, { waitUntil: 'load' });
   await page.pdf({ path: `books/${s.slug}.pdf`, format: 'A4', printBackground: true, displayHeaderFooter: true, headerTemplate: '<span></span>', footerTemplate: FOOT, margin: { top: '16mm', bottom: '18mm', left: '15mm', right: '15mm' } });
   await page.close(); made.push(s.slug); console.log('BOOK', s.slug, Ls.length, 'lessons', Math.round(fs.statSync(`books/${s.slug}.pdf`).size / 1024), 'KB');
 }
