@@ -38,7 +38,7 @@ jobs:
       - name: Reply to every new comment on Sauti Media and Timothy Makasa (owner, 31 Dec 2026)
         env:
           ACTION: autoreply
-          MAX: '8'
+          MAX: '60'
           GAP: '9000'
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           SAUTI_PAGE_TOKEN: ${{ secrets.SAUTI_PAGE_TOKEN }}

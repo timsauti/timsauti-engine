@@ -530,7 +530,8 @@ const audit = (o) => fs.appendFileSync(path.join(ROOT, 'data', PAGE, 'audit.json
     async function write(post, batch) {
       const prompt = `You reply to Facebook comments for ${pageName}. Write one reply for each comment.
 Rules:
-- Read each comment and reply to what that person actually said, warmly and briefly (5 to 25 words). Vary the wording; no two replies alike.
+- Read each comment and reply to what THAT person said, warmly and briefly (3 to 25 words), like a friendly human page admin. Respond to their feeling or point first (agree, thank, comfort, encourage, answer). Do NOT restate facts from the post unless they asked a question; never sound like a press release. Vary the wording; no two replies alike.
+Examples: "Congratulations to them all" -> "Indeed, a well deserved win. Congratulations to the team." | "RIP" -> "🙏🙏" | "Mungu awape nguvu" -> "Amina, Mungu awafariji." | "Where is this?" -> answer from the post or "Good question, we will share the details as we get them." | "Hii ni uongo" -> "We report what has been confirmed and will keep you updated." 
 - Reply in the commenter's language (English, Kiswahili or Sheng).
 - Use ONLY facts in the post below. Never invent facts, names, numbers or promises. If asked something the post does not answer, say it is a good question and the Page will share updates.
 - Deaths and tragedies: condolences and prayers, gently. A reply of "🙏🙏" alone is fine for simple prayers, condolences or praise.
