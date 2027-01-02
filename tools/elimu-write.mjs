@@ -61,6 +61,21 @@ const clean = (s) => String(s ?? '').replace(/\s[\u2014\u2013]\s/g, ", ").replac
   .replace(/\btestaments?\b/gi, (w, o, str) => (/(Old|New)\s$/i.test(str.slice(0, o)) ? w : 'proof')).replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '').replace(/\s{2,}/g, ' ').trim();
 const deep = (x) => (typeof x === 'string' ? clean(x) : Array.isArray(x) ? x.map(deep) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, k === 'svg' ? v : deep(v)])) : x);
 
+// 2 Jan 2027: 32 diagrams had broken code and showed as blank pictures, so the drawing must be well formed
+function svgFault(svg) {
+  const s = svg.trim(); const st = []; let at = 0;
+  if (/&(?!(amp|lt|gt|quot|apos|#\d+|#x[\da-f]+);)/i.test(s)) return 'use &amp; for the and sign, and plain characters instead of named entities';
+  for (const m of s.matchAll(/<!--[\s\S]*?-->|<(\/?)([a-zA-Z][\w:-]*)((?:\s+[\w:-]+\s*=\s*(?:"[^"<]*"|'[^'<]*'))*)\s*(\/?)>/g)) {
+    if (s.slice(at, m.index).includes('<')) return 'broken tag near ' + s.slice(at, at + 60);
+    at = m.index + m[0].length; if (!m[2]) continue;
+    if (m[1]) { if (st.pop() !== m[2]) return 'wrong closing tag ' + m[2]; continue; }
+    const names = [...m[3].matchAll(/([\w:-]+)\s*=\s*(?:"[^"]*"|'[^']*')/g)].map((x) => x[1]); if (new Set(names).size !== names.length) return 'the same attribute twice in ' + m[2];
+    if (!m[4]) st.push(m[2]);
+  }
+  if (s.slice(at).includes('<')) return 'broken tag near the end'; if (st.length) return 'unclosed ' + st.pop();
+  return /^<svg[^>]*xmlns\s*=\s*["']http:\/\/www\.w3\.org\/2000\/svg["']/.test(s) ? '' : 'svg needs xmlns="http://www.w3.org/2000/svg"';
+}
+
 function validate(L, sw) {
   const e = []; const b = L.blocks ?? [];
   const n = (t) => b.filter((x) => x.t === t).length;
@@ -79,6 +94,7 @@ function validate(L, sw) {
   for (const x of b) if (x.t === 'table' && (!Array.isArray(x.head) || !x.rows?.every((r) => r.length === x.head.length))) { e.push('table shape'); break; }
   const svg = String(L.svg ?? '');
   if (!/^<svg[\s\S]*<\/svg>\s*$/.test(svg.trim()) || /<script|href\s*=\s*["']http|<image|<foreignObject/i.test(svg) || svg.length > 40000) e.push('svg');
+  const bad = svgFault(svg); if (bad) e.push('svg is not valid XML: ' + bad);
   if (/[\u2014\u2013]|\swhether\s/i.test(JSON.stringify(b))) e.push('dashes or whether');
   return e;
 }

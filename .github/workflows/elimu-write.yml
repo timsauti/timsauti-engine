@@ -55,7 +55,7 @@ jobs:
       - env: { VAULT_TOKEN: '${{ secrets.VAULT_TOKEN }}' }
         run: |
           git clone -q --depth 1 "https://x-access-token:${VAULT_TOKEN}@github.com/timsauti/timsauti-agent.git" vault
-          git clone -q --depth 1 "https://x-access-token:${VAULT_TOKEN}@github.com/timsauti/technapesa.git" site
+          git clone -q --depth 1 "https://x-access-token:${VAULT_TOKEN}@github.com/timsauti/technapesa.git" site || { echo "no access to the site repository: give the vault token write access to technapesa"; exit 0; }
           for d in vault/data/elimu/gen/*/; do if [ -f "$d/migration.sql" ]; then cp -n "$d"svg/*.svg site/public/elimu/d/; fi; done
           cd site && git config user.name timsauti-bot && git config user.email bot@timsauti.local
           git add public/elimu/d && (git diff --cached --quiet && echo "no new diagrams" || (git commit -qm "Elimu: publish lesson diagrams" && for i in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 5; done))
