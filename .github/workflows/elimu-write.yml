@@ -29,7 +29,7 @@ jobs:
           git config user.name timsauti-bot && git config user.email bot@timsauti.local
           git pull -q --rebase   # see what the other writer jobs have already published
           n=0
-          for d in vault/data/elimu/gen/grade-1*/; do s=$(basename "$d"); u=${s//-/_}
+          for d in vault/data/elimu/gen/grade-1*/ vault/data/elimu/gen/form-4-*/; do s=$(basename "$d"); u=${s//-/_}
             [ -f "$d/migration.sql" ] || continue
             ls technapesa-db/supabase/migrations/ | grep -q "_elimu_${u}.sql$" && continue
             cp "$d/migration.sql" "technapesa-db/supabase/migrations/$(date -u +%Y%m%d%H%M)${{ matrix.shard }}$((n % 10))_elimu_${u}.sql"; n=$((n+1))
@@ -44,3 +44,18 @@ jobs:
         run: |
           w=$(node -e "try{const s=require('./vault/data/elimu/gen/status-${{ matrix.shard }}.json');const left=s.subjects.some(x=>!x.done);console.log(left&&s.wrote_this_run>0?'yes':'no')}catch{console.log('no')}")
           echo "continue: $w"; if [ "$w" = yes ]; then gh workflow run elimu-write.yml --ref main; fi
+  diagrams:
+    # 2 Jan 2027: diagrams of finished subjects were never copied to the site, so Grade 10, 11 and Form 4 pictures showed as missing
+    needs: run
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency: { group: elimu-diagrams, cancel-in-progress: false }
+    steps:
+      - env: { VAULT_TOKEN: '${{ secrets.VAULT_TOKEN }}' }
+        run: |
+          git clone -q --depth 1 "https://x-access-token:${VAULT_TOKEN}@github.com/timsauti/timsauti-agent.git" vault
+          git clone -q --depth 1 "https://x-access-token:${VAULT_TOKEN}@github.com/timsauti/technapesa.git" site
+          for d in vault/data/elimu/gen/*/; do if [ -f "$d/migration.sql" ]; then cp -n "$d"svg/*.svg site/public/elimu/d/; fi; done
+          cd site && git config user.name timsauti-bot && git config user.email bot@timsauti.local
+          git add public/elimu/d && (git diff --cached --quiet && echo "no new diagrams" || (git commit -qm "Elimu: publish lesson diagrams" && for i in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 5; done))

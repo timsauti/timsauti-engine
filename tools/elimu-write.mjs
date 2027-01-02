@@ -101,7 +101,9 @@ Writing rules: no dashes or hyphens joining clauses (write "to" for ranges); nev
 Kenyan contexts (shillings, counties, local crops, names like Wanjiru, Otieno, Mutua, Achieng, Kiprono, Amina); every fact correct; if unsure leave it out.`;
 
 const level = (g) => (/Grade [456]$/.test(g) ? `Learners are about ${Number(g.slice(6)) + 5} years old: short sentences, simple everyday words, friendly tone, very concrete examples.`
-  : /Grade 1[012]/.test(g) ? 'Learners are in Senior School (about 15 to 18): precise subject vocabulary and exam style questions, KNEC standard.' : '');
+  : /Grade 1[012]/.test(g) ? 'Learners are in Senior School (about 15 to 18): precise subject vocabulary and exam style questions, KNEC standard.'
+  : /^Form 4$/.test(g) ? 'Learners are the final 8-4-4 KCSE candidates of 2027 (about 17 to 19). This is the old 8-4-4 syllabus, NOT CBC: never mention strands, competencies or grades. Use exact KCSE subject vocabulary, write the points the way KNEC marking schemes award them, and set practice questions in KCSE style with marks in brackets. Never claim a question is from a real past paper.' : '');
+const unit = (g) => (g === 'Form 4' ? 'topic' : 'sub strand');
 
 const PLANQ = (s) => `From your knowledge of the KICD rationalised curriculum design for ${s.grade} ${s.subject} in Kenya, plan 12 to 22 lessons, one per sub strand, in curriculum order. Reply ONLY JSON {"design": "KICD ${s.grade} ${s.subject} curriculum design", "lessons": [{"n":1,"title":"...","substrand":"1.1 ...","outline":"content and learning outcomes"}]}`;
 async function plan(s) {
@@ -120,11 +122,12 @@ async function lesson(s, P, l) {
   const f = path.join(ROOT, s.slug, 'lessons', String(l.n).padStart(2, '0') + '.json'); if (fs.existsSync(f)) return rd(f, null);
   const sw = s.subject === 'Kiswahili';
   let fb = '';
-  for (let a = 0; a < 3; a++) {
+  const tries = s.grade === 'Form 4' ? 5 : 3;   // KCSE candidates: more attempts to get every answer past the checker (2 Jan 2027)
+  for (let a = 0; a < tries; a++) {
     log('writing', s.slug, l.n, a ? `retry ${a}: ${fb.slice(0, 80)}` : '');
     let L = await gemini(`You are an experienced Kenyan ${s.subject} teacher writing one complete lesson for Sauti ya Elimu, a free learning site for needy learners.
-${s.grade} ${s.subject}, lesson ${l.n} of ${P.lessons.length}: "${l.title}". Curriculum: ${P.design}, sub strand ${l.substrand}. Cover: ${l.outline}
-${level(s.grade)} A learner must be able to learn the whole sub strand from this lesson alone, with no textbook.
+${s.grade} ${s.subject}, lesson ${l.n} of ${P.lessons.length}: "${l.title}". Curriculum: ${P.design}, ${unit(s.grade)} ${l.substrand}. Cover: ${l.outline}
+${level(s.grade)} A learner must be able to learn the whole ${unit(s.grade)} section from this lesson alone, with no textbook.
 ${sw ? 'Write EVERYTHING in Kiswahili sanifu. The first block must be {"t":"lang","x":"sw"}, then the intro p.' : ''}
 ${FORMAT}${fb ? '\nYour previous attempt had these problems, fix them: ' + fb : ''}`, { temp: 0.5 });
     L = deep(L); if (sw && L.blocks?.[0]?.t !== 'lang') L.blocks = [{ t: 'lang', x: 'sw' }, ...(L.blocks ?? [])];
@@ -136,8 +139,8 @@ QUIZ: ${JSON.stringify(L.quiz.map((q) => ({ q: q[0], options: q[1], marked: q[1]
 PRACTICE: ${JSON.stringify(L.blocks.find((x) => x.t === 'practice').items)}
 LESSON TEXT: ${JSON.stringify(L.blocks.filter((x) => x.t !== 'practice')).slice(0, 12000)}`, { models: CHECK_MODELS, temp: 0 });
     const bad = (chk.quiz ?? []).map((ok, i) => (ok === false ? 'quiz ' + (i + 1) : '')).concat((chk.practice ?? []).map((ok, i) => (ok === false ? 'practice ' + (i + 1) : ''))).filter(Boolean);
-    if (bad.length || (chk.problems && String(chk.problems).trim().length > 5)) { fb = `checker found wrong answers in ${bad.join(', ') || 'text'}: ${chk.problems ?? ''}`; if (a < 2) continue; L.review = fb; }
-    L.n = l.n; L.src = `${P.design}, sub strand ${l.substrand}`; wr(f, L); return L;
+    if (bad.length || (chk.problems && String(chk.problems).trim().length > 5)) { fb = `checker found wrong answers in ${bad.join(', ') || 'text'}: ${chk.problems ?? ''}`; if (a < tries - 1) continue; L.review = fb; }
+    L.n = l.n; L.src = `${P.design}, ${s.subject === 'Kiswahili' && s.grade === 'Form 4' ? 'mada' : unit(s.grade)}: ${l.substrand}`; wr(f, L); return L;
   }
   throw new Error(`lesson ${s.slug} ${l.n} failed: ${fb}`);
 }
