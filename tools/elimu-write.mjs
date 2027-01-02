@@ -76,6 +76,31 @@ function svgFault(svg) {
   return /^<svg[^>]*xmlns\s*=\s*["']http:\/\/www\.w3\.org\/2000\/svg["']/.test(s) ? '' : 'svg needs xmlns="http://www.w3.org/2000/svg"';
 }
 
+// 2 Jan 2027: some tables and lists came back as {"table": {...}} with no "t", so they went missing on the page. Put them in the right shape.
+const TYPES = ['p', 'h', 'ul', 'table', 'ex', 'fig', 'note', 'words', 'practice', 'sum', 'lang'];
+function fixBlock(b) {
+  if (!b || typeof b !== 'object') return b;
+  let t = b.t, v;
+  if (!TYPES.includes(t)) { const k = Object.keys(b).filter((x) => TYPES.includes(x)); if (k.length !== 1) return b; t = k[0]; }
+  v = b[t] ?? (b.data && typeof b.data === 'object' ? b.data : undefined);
+  let o = { ...b, t }; delete o[t]; delete o.data;
+  if (t === 'table' && Array.isArray(v)) o = { t, head: v[0], rows: v.slice(1) };
+  else if (Array.isArray(v)) o.items = v;
+  else if (v && typeof v === 'object') o = { ...o, ...v, t };
+  else if (typeof v === 'string' && o.x == null) o.x = v;
+  if (['ul', 'words', 'practice', 'sum'].includes(t) && !Array.isArray(o.items) && Array.isArray(o.x)) { o.items = o.x; delete o.x; }
+  if (['p', 'h'].includes(t) && typeof o.x !== 'string') { const y = o.p ?? o.h; if (typeof y === 'string') o = { t, x: y }; }
+  if (t === 'ex' && typeof o.steps === 'string') o.steps = [o.steps];
+  if (t === 'note' && !o.k) o.k = 'tip';
+  return o;
+}
+const blockFault = (x) => (!TYPES.includes(x?.t) ? 'every block needs a valid "t"'
+  : ['ul', 'words', 'practice', 'sum'].includes(x.t) && !Array.isArray(x.items) ? x.t + ' needs items'
+  : ['words', 'practice'].includes(x.t) && !x.items.every((i) => Array.isArray(i) && i.length === 2) ? x.t + ' items must be pairs'
+  : ['p', 'h', 'note', 'lang'].includes(x.t) && typeof x.x !== 'string' ? x.t + ' needs x'
+  : x.t === 'table' && (!Array.isArray(x.head) || !Array.isArray(x.rows)) ? 'table needs head and rows'
+  : x.t === 'ex' && (!Array.isArray(x.steps) || !x.title || x.ans == null) ? 'ex needs title, steps and ans' : '');
+
 function validate(L, sw) {
   const e = []; const b = L.blocks ?? [];
   const n = (t) => b.filter((x) => x.t === t).length;
@@ -92,6 +117,7 @@ function validate(L, sw) {
   for (const q of L.quiz ?? []) if (!Array.isArray(q) || q.length !== 4 || q[1]?.length !== 4 || new Set(q[1]).size !== 4 || !(q[2] >= 0 && q[2] <= 3)) { e.push('quiz item shape'); break; }
   for (const x of b) if (x.t === 'note' && !['tip', 'mistake', 'life', 'know'].includes(x.k)) { e.push('note k'); break; }
   for (const x of b) if (x.t === 'table' && (!Array.isArray(x.head) || !x.rows?.every((r) => r.length === x.head.length))) { e.push('table shape'); break; }
+  for (const x of b) { const f = blockFault(x); if (f) { e.push(f); break; } }
   const svg = String(L.svg ?? '');
   if (!/^<svg[\s\S]*<\/svg>\s*$/.test(svg.trim()) || /<script|href\s*=\s*["']http|<image|<foreignObject/i.test(svg) || svg.length > 40000) e.push('svg');
   const bad = svgFault(svg); if (bad) e.push('svg is not valid XML: ' + bad);
@@ -146,7 +172,7 @@ ${s.grade} ${s.subject}, lesson ${l.n} of ${P.lessons.length}: "${l.title}". Cur
 ${level(s.grade)} A learner must be able to learn the whole ${unit(s.grade)} section from this lesson alone, with no textbook.
 ${sw ? 'Write EVERYTHING in Kiswahili sanifu. The first block must be {"t":"lang","x":"sw"}, then the intro p.' : ''}
 ${FORMAT}${fb ? '\nYour previous attempt had these problems, fix them: ' + fb : ''}`, { temp: 0.5 });
-    L = deep(L); if (sw && L.blocks?.[0]?.t !== 'lang') L.blocks = [{ t: 'lang', x: 'sw' }, ...(L.blocks ?? [])];
+    L = deep(L); L.blocks = (Array.isArray(L.blocks) ? L.blocks : []).map(fixBlock); if (sw && L.blocks?.[0]?.t !== 'lang') L.blocks = [{ t: 'lang', x: 'sw' }, ...(L.blocks ?? [])];
     const errs = validate(L, sw); if (errs.length) { fb = errs.join('; '); continue; }
     // independent answer check
     const chk = await gemini(`You are checking a ${s.grade} ${s.subject} lesson for a Kenyan learning site. For each quiz question say if the marked answer is the single correct one,
@@ -171,7 +197,7 @@ function sql(s, P, Ls) {
     `insert into public.elimu_subjects (stage, grade, name, slug, sort) values ('${s.stage}', ${q(s.grade)}, ${q(s.subject)}, '${s.slug}', ${s.sort}) on conflict (slug) do nothing;`,
     `delete from public.elimu_lessons where is_sample and subject_id = (select id from public.elimu_subjects where slug = '${s.slug}');`];
   for (const L of Ls) {
-    const blocks = L.blocks.map((b) => (b.t === 'fig' ? { t: 'fig', src: `/elimu/d/${s.prefix}-${String(L.n).padStart(2, '0')}.svg`, alt: L.fig_alt || L.title, cap: L.fig_cap || '' } : b));
+    const blocks = L.blocks.map(fixBlock).map((b) => (b.t === 'fig' ? { t: 'fig', src: `/elimu/d/${s.prefix}-${String(L.n).padStart(2, '0')}.svg`, alt: L.fig_alt || L.title, cap: L.fig_cap || '' } : b));
     const intro = blocks.find((b) => b.t === 'p')?.x ?? L.obj;
     out.push(`insert into public.elimu_lessons (subject_id, number, title, objective, body, minutes, status, is_sample, author_name, source, content) values
 ((select id from public.elimu_subjects where slug = '${s.slug}'), ${L.n}, ${q(L.title)}, ${q(L.obj)}, ${q(intro)}, 20, 'published', false, 'Sauti ya Elimu', ${q(L.src)}, ${j(blocks)}) on conflict do nothing;`);
